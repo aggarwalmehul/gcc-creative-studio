@@ -62,7 +62,7 @@ export class VideoStateService {
       prompt: '',
       aspectRatio: '16:9',
       resolution: '1K',
-      model: 'gemini-omni-1.1-flash-preview',
+      model: 'gemini-omni-1.2-flash',
       style: null,
       colorAndTone: null,
       lighting: null,
@@ -92,7 +92,7 @@ export class VideoStateService {
               parsed.numberOfMedia ?? this.initialState.numberOfMedia;
 
             const isValidVideoModel = MODEL_CONFIGS.some(
-              m => m.type === 'VIDEO' && m.value === loadedModel,
+              m => m.type === 'VIDEO' && m.value === loadedModel && loadedModel !== 'gemini-omni-1.1-flash-preview', // VIDEO_DEFAULT_OMNI_1_2_V1: a saved 1.1 choice moves to the new default
             );
 
             if (!isValidVideoModel) {

@@ -152,7 +152,7 @@ export class VideoComponent implements OnInit, AfterViewInit {
 
   searchRequest: VeoRequest = {
     prompt: '',
-    generationModel: 'gemini-omni-1.1-flash-preview',
+    generationModel: 'gemini-omni-1.2-flash', // VIDEO_DEFAULT_OMNI_1_2_V1
     aspectRatio: '16:9',
     numberOfMedia: 1,
     style: null,
@@ -245,11 +245,9 @@ export class VideoComponent implements OnInit, AfterViewInit {
     @Inject(PLATFORM_ID) private platformId: Object,
   ) {
     this.generationModels = MODEL_CONFIGS.filter(m => m.type === 'VIDEO');
-    this.searchRequest.generationModel = 'gemini-omni-1.1-flash-preview';
+    this.searchRequest.generationModel = 'gemini-omni-1.2-flash'; // VIDEO_DEFAULT_OMNI_1_2_V1
     this.selectedGenerationModel =
-      this.generationModels.find(
-        m => m.value === 'gemini-omni-1.1-flash-preview',
-      )?.viewValue || this.generationModels[0].viewValue;
+      this.preferredOmniModel()?.viewValue || this.generationModels[0].viewValue;
 
     this.isBrowser = isPlatformBrowser(this.platformId);
     this.activeVideoJob$ = this.service.activeVideoJob$.pipe(
@@ -581,9 +579,7 @@ export class VideoComponent implements OnInit, AfterViewInit {
         // longer in MODEL_CONFIGS, so this lookup never matched.
         const omniModel =
           this.generationModels.find(m => m.value === 'gemini-omni-1.2-flash') ??
-          this.generationModels.find(
-            m => m.value === 'gemini-omni-1.1-flash-preview',
-          );
+          this.preferredOmniModel();
         if (omniModel) {
           this.selectModel(omniModel);
           handleSuccessSnackbar(
@@ -715,9 +711,7 @@ export class VideoComponent implements OnInit, AfterViewInit {
       !this.isExtensionMode &&
       !this.isConcatenateMode
     ) {
-      const omniModel = this.generationModels.find(
-        m => m.value === 'gemini-omni-1.1-flash-preview',
-      );
+      const omniModel = this.preferredOmniModel();
       if (omniModel) {
         this.selectModel(omniModel);
         handleSuccessSnackbar(
@@ -1040,9 +1034,7 @@ export class VideoComponent implements OnInit, AfterViewInit {
       ].includes(this.searchRequest.generationModel);
 
       if (isVeo30) {
-        const omniModel = this.generationModels.find(
-          m => m.value === 'gemini-omni-1.1-flash-preview',
-        );
+        const omniModel = this.preferredOmniModel();
         if (omniModel) {
           this.selectModel(omniModel);
           handleSuccessSnackbar(
@@ -1301,9 +1293,7 @@ export class VideoComponent implements OnInit, AfterViewInit {
       );
       const omniModel =
         this.generationModels.find(m => m.value === 'gemini-omni-1.2-flash') ??
-        this.generationModels.find(
-          m => m.value === 'gemini-omni-1.1-flash-preview',
-        );
+        this.preferredOmniModel();
 
       if (veo31Model) {
         this.selectModel(veo31Model);
@@ -1546,9 +1536,7 @@ export class VideoComponent implements OnInit, AfterViewInit {
       'gemini-omni-1.2-flash',
     ].includes(this.searchRequest.generationModel);
     if (!alreadyOmni) {
-      const omniModel = this.generationModels.find(
-        m => m.value === 'gemini-omni-1.1-flash-preview',
-      );
+      const omniModel = this.preferredOmniModel();
       if (omniModel) {
         this.selectModel(omniModel);
       }
@@ -1790,6 +1778,15 @@ export class VideoComponent implements OnInit, AfterViewInit {
     this.outputFolder = null;
   }
 
+  // VIDEO_DEFAULT_OMNI_1_2_V1: Vertex marks Omni 1.1 deprecated (Google's list: 1.1 requests route to 1.2 from 3 Dec 2026);
+  // wherever the code used to pick 1.1 as 'the Omni model', prefer 1.2.
+  private preferredOmniModel(): GenerationModelConfig | undefined {
+    return (
+      this.generationModels.find(m => m.value === 'gemini-omni-1.2-flash') ??
+      this.generationModels.find(m => m.value === 'gemini-omni-1.1-flash-preview')
+    );
+  }
+
   private handleOmniModelSwitch(): void {
     if (this.referenceVideo || this.referenceAudio) {
       const currentModel = this.searchRequest.generationModel;
@@ -1800,11 +1797,7 @@ export class VideoComponent implements OnInit, AfterViewInit {
       ) {
         return;
       }
-      const omniModel = this.generationModels.find(
-        m =>
-          m.value === 'gemini-omni-1.1-flash-preview' ||
-          m.value === 'gemini-omni-flash-preview',
-      );
+      const omniModel = this.preferredOmniModel();
       if (omniModel) {
         if (this.searchRequest.generationModel !== omniModel.value) {
           this.selectModel(omniModel);
@@ -1947,9 +1940,7 @@ export class VideoComponent implements OnInit, AfterViewInit {
       } else {
         const omniModel =
           this.generationModels.find(m => m.value === 'gemini-omni-1.2-flash') ??
-          this.generationModels.find(
-            m => m.value === 'gemini-omni-1.1-flash-preview',
-          );
+          this.preferredOmniModel();
         if (omniModel) {
           if (this.searchRequest.generationModel !== omniModel.value) {
             this.selectModel(omniModel);
