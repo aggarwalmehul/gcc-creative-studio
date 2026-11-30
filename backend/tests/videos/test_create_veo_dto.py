@@ -854,7 +854,9 @@ def test_frontend_and_backend_video_model_capabilities_stay_in_sync():
         r"\{\s*\n\s*value:\s*'([^']+)',\s*\n\s*viewValue:\s*'[^']+',\s*\n\s*type:\s*'VIDEO',[\s\S]*?capabilities:\s*\{([\s\S]*?)\},\s*\n\s*\}",
     )
     video_blocks = block_pattern.findall(ts_text)
-    assert len(video_blocks) >= 6
+    # VEO_LITE_PREVIEW_REMOVED_V1: the frontend list no longer has 'veo-3.1-lite-generate-preview'
+    # (Vertex returns 404; Google's list shows it shut down 22 Oct 2026), so 5 VIDEO entries.
+    assert len(video_blocks) >= 5
 
     for model_value, cap_body in video_blocks:
         enum_member = GenerationModelEnum(model_value)

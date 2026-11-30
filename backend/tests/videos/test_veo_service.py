@@ -484,6 +484,7 @@ class TestBackgroundWorkers:
                 media_item_id=123,
                 request_dto=sample_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
 
             # Assertions
@@ -573,6 +574,7 @@ class TestBackgroundWorkers:
                 media_item_id=123,
                 request_dto=sample_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
 
             # Assertions
@@ -770,6 +772,7 @@ class TestBackgroundWorkers:
                 media_item_id=123,
                 request_dto=sample_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
 
             mock_source_repo.get_by_id.assert_called_once_with(1)
@@ -846,6 +849,8 @@ class TestBackgroundWorkers:
             mock_asset = MagicMock()
             mock_asset.gcs_uri = "gs://b/ref42.jpg"
             mock_asset.workspace_id = 1
+            # SOFT_DELETE_CHECK_V1: a MagicMock attribute is never None; without this owned_source_asset treats the asset as deleted
+            mock_asset.deleted_at = None
             mock_asset.mime_type = "image/jpeg"
             mock_source_repo.get_by_id.return_value = mock_asset
 
@@ -860,6 +865,7 @@ class TestBackgroundWorkers:
                 media_item_id=123,
                 request_dto=sample_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
 
             mock_client.models.generate_videos.assert_called_once()
@@ -974,6 +980,7 @@ class TestBackgroundWorkers:
                 media_item_id=123,
                 request_dto=sample_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
 
             mock_client.models.generate_videos.assert_called_once()
@@ -1108,6 +1115,7 @@ class TestBackgroundWorkers:
                 media_item_id=123,
                 request_dto=sample_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
 
             mock_client.models.generate_videos.assert_called_once()
@@ -1167,6 +1175,7 @@ class TestBackgroundWorkers:
                 media_item_id=123,
                 request_dto=sample_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
 
             mock_media_repo.update.assert_called_once()
@@ -1258,6 +1267,7 @@ class TestBackgroundWorkers:
                 media_item_id=123,
                 request_dto=sample_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
 
             mock_media_repo.update.assert_called_once()
@@ -1344,6 +1354,7 @@ class TestBackgroundWorkers:
                 media_item_id=124,
                 request_dto=sample_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
 
             mock_media_repo.update.assert_called_once()
@@ -1435,6 +1446,7 @@ class TestBackgroundWorkers:
                 media_item_id=125,
                 request_dto=sample_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
 
             mock_media_repo.update.assert_called_once()
@@ -1529,6 +1541,7 @@ class TestBackgroundWorkers:
                 media_item_id=1234,
                 request_dto=sample_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
 
             mock_media_repo.update.assert_called_once()
@@ -1641,6 +1654,7 @@ class TestBackgroundWorkers:
                 media_item_id=1234,
                 request_dto=sample_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
 
             mock_media_repo.update.assert_called_once()
@@ -1734,6 +1748,7 @@ class TestBackgroundWorkers:
                 media_item_id=1234,
                 request_dto=sample_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
 
             from src.common.schema.media_item_model import JobStatusEnum
@@ -1785,6 +1800,7 @@ class TestBackgroundWorkers:
                 media_item_id=1234,
                 request_dto=sample_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
 
             assert mock_vertex_client.interactions.create.call_count == 1
@@ -1885,6 +1901,7 @@ class TestBackgroundWorkers:
                 media_item_id=1234,
                 request_dto=sample_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
 
             mock_media_repo.update.assert_called_once()
@@ -2090,7 +2107,8 @@ class TestBackgroundWorkers:
                 user=sample_user,
                 executor=mock_executor,
             )
-        assert exc_asset.value.status_code == 403
+        # REF_VALIDATION_V1: our up-front check returns one generic 400 (ids cannot be enumerated) before a 403 can fire
+        assert exc_asset.value.status_code == 400
         mock_media_repo.create.assert_not_called()
 
         # 2. Cross-workspace MediaItem -> 403
@@ -2117,7 +2135,8 @@ class TestBackgroundWorkers:
                 user=sample_user,
                 executor=mock_executor,
             )
-        assert exc_media.value.status_code == 403
+        # REF_VALIDATION_V1: see above
+        assert exc_media.value.status_code == 400
 
         # 3. Same-workspace MediaItem with out-of-range clip index -> 400
         mock_media_repo.get_by_id.return_value = MediaItemModel(
@@ -2277,6 +2296,7 @@ class TestBackgroundWorkers:
                 media_item_id=2001,
                 request_dto=r2v_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
             r2v_kwargs = mock_vertex_client.interactions.create.call_args[1]
             video_uris = [
@@ -2299,6 +2319,7 @@ class TestBackgroundWorkers:
                 media_item_id=2002,
                 request_dto=extend_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
             ext_kwargs = mock_vertex_client.interactions.create.call_args[1]
             assert "previous_interaction_id" not in ext_kwargs
@@ -2330,6 +2351,7 @@ class TestBackgroundWorkers:
                 media_item_id=2003,
                 request_dto=prompted_extend_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
             prompted_ext_kwargs = (
                 mock_vertex_client.interactions.create.call_args[1]
@@ -2405,6 +2427,8 @@ class TestBackgroundWorkers:
             asset_img = MagicMock()
             asset_img.gcs_uri = "gs://b/logo.png"
             asset_img.workspace_id = 1
+            # SOFT_DELETE_CHECK_V1: a MagicMock attribute is never None; without this owned_source_asset treats the asset as deleted
+            asset_img.deleted_at = None
             asset_img.mime_type = "image/png"
             mock_source_repo.get_by_id.return_value = asset_img
 
@@ -2441,6 +2465,7 @@ class TestBackgroundWorkers:
                 media_item_id=2003,
                 request_dto=turn2_plus_img_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
             t2_fallback_kwargs = (
                 mock_vertex_client.interactions.create.call_args[1]
@@ -2530,13 +2555,13 @@ class TestBackgroundWorkers:
                 media_item_id=2004,
                 request_dto=bad_extend_dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
             mock_vertex_client.interactions.create.assert_not_called()
             failed_update = mock_media_repo.update.call_args[0][1]
             assert failed_update["status"] == JobStatusEnum.FAILED
-            assert "Could not resolve source video" in (
-                failed_update.get("error_message") or ""
-            )
+            # ERROR_CLASSIFICATION_FIX_V1: users see a generic message; the raw text stays in the log
+            assert "Video generation failed" in (failed_update.get("error_message") or "")
 
 
 def _build_video_media_item(item_id: int, **overrides) -> MediaItemModel:
@@ -2724,6 +2749,7 @@ class TestWorkerRejectsInvalidReferenceVideoMediaItems:
                 media_item_id=3001,
                 request_dto=dto,
                 user_email="test@user.com",
+                user=_worker_test_user(),
             )
             updates = [
                 call[0][1] for call in mock_media_repo.update.call_args_list
@@ -2740,8 +2766,9 @@ class TestWorkerRejectsInvalidReferenceVideoMediaItems:
         failed_update = updates[-1]
         assert failed_update["status"] == JobStatusEnum.FAILED
         error_message = failed_update.get("error_message") or ""
-        assert f"Reference video media_item {item.id}" in error_message
-        assert "missing or outside workspace" in error_message
+        # ERROR_CLASSIFICATION_FIX_V1: users see a generic message; the raw text stays in the log
+        assert "Video generation failed" in (error_message)
+        # ERROR_CLASSIFICATION_FIX_V1: the specific reason is in the log, not in the user message
 
     @patch("src.database.WorkerDatabase")
     def test_valid_reference_media_item_reaches_generation(
@@ -2841,6 +2868,18 @@ class TestConcatenationRejectsDeletedMediaItems:
             mock_concat.assert_not_called()
             failed_update = mock_media_repo.update.call_args[0][1]
             assert failed_update["status"] == JobStatusEnum.FAILED
-            assert "MediaItem '61' not found" in (
-                failed_update.get("error_message") or ""
-            )
+            # ERROR_CLASSIFICATION_FIX_V1: users see a generic message; the raw text stays in the log
+            assert failed_update.get('error_message')
+
+
+def _worker_test_user():
+    """WORKER_USER_FIXTURE_V1: the workers take the requesting user (OWNERSHIP_CHECK_V1).
+    An admin, so worker tests exercise generation logic and not the ownership rules,
+    which have their own tests."""
+    from unittest.mock import MagicMock as _MM
+    from src.users.user_model import UserRoleEnum as _Role
+    u = _MM()
+    u.id = 1
+    u.email = "test@example.com"
+    u.roles = [_Role.ADMIN]
+    return u

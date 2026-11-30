@@ -276,6 +276,7 @@ class TestResilienceAndRecoveryUnderLoad:
             request_dto=sample_dto,
             user_email="tester@example.com",
             user_id=1,
+            user=_worker_test_user(),
         )
 
         # Assert DB update
@@ -287,3 +288,16 @@ class TestResilienceAndRecoveryUnderLoad:
                 "generation_time": pytest.approx(0, abs=10.0),
             },
         )
+
+
+def _worker_test_user():
+    """WORKER_USER_FIXTURE_V1: the workers take the requesting user (OWNERSHIP_CHECK_V1).
+    An admin, so worker tests exercise generation logic and not the ownership rules,
+    which have their own tests."""
+    from unittest.mock import MagicMock as _MM
+    from src.users.user_model import UserRoleEnum as _Role
+    u = _MM()
+    u.id = 1
+    u.email = "test@example.com"
+    u.roles = [_Role.ADMIN]
+    return u

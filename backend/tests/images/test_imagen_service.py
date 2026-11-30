@@ -1281,6 +1281,10 @@ def test_process_upload_upscale_in_background_metadata_uses_configured_model(
 
         existing_asset = MagicMock()
         existing_asset.id = 301
+        # SOFT_DELETE_CHECK_V1 / OWNERSHIP_CHECK_V1: a MagicMock attribute is never None, so without this
+        # owned_source_asset sees a soft-deleted asset; it also needs an owner.
+        existing_asset.deleted_at = None
+        existing_asset.user_id = sample_user.id
         existing_asset.gcs_uri = "gs://bucket/original.png"
         existing_asset.titles = None
         existing_asset.descriptions = None

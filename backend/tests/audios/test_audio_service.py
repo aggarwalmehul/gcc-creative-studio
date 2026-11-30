@@ -226,6 +226,7 @@ class TestBackgroundWorkers:
             request_dto=sample_create_lyria_dto,
             user_email=sample_user.email,
             user_id=sample_user.id,
+            user=_worker_test_user(),
         )
 
         mock_repo.update.assert_called_with(
@@ -275,6 +276,7 @@ class TestBackgroundWorkers:
             request_dto=sample_create_tts_dto,
             user_email=sample_user.email,
             user_id=sample_user.id,
+            user=_worker_test_user(),
         )
 
         mock_repo.update.assert_called_with(
@@ -338,6 +340,7 @@ class TestBackgroundWorkers:
             request_dto=gemini_dto,
             user_email=sample_user.email,
             user_id=sample_user.id,
+            user=_worker_test_user(),
         )
 
         mock_repo.update.assert_called_with(
@@ -424,6 +427,7 @@ class TestBackgroundWorkers:
             request_dto=lyria3_dto,
             user_email=sample_user.email,
             user_id=sample_user.id,
+            user=_worker_test_user(),
         )
 
         # Lyria 3 must never go through the legacy :predict client.
@@ -487,6 +491,7 @@ class TestBackgroundWorkers:
             request_dto=lyria3_dto,
             user_email=sample_user.email,
             user_id=sample_user.id,
+            user=_worker_test_user(),
         )
 
         mock_gcs.return_value.store_to_gcs.assert_not_called()
@@ -560,6 +565,7 @@ class TestBackgroundWorkers:
             request_dto=lyria3_dto,
             user_email=sample_user.email,
             user_id=sample_user.id,
+            user=_worker_test_user(),
         )
 
         assert mock_client.interactions.create.call_count == 2
@@ -618,6 +624,7 @@ class TestBackgroundWorkers:
             request_dto=lyria3_dto,
             user_email=sample_user.email,
             user_id=sample_user.id,
+            user=_worker_test_user(),
         )
 
         # Exactly one reword retry, then give up with an actionable message.
@@ -666,6 +673,7 @@ class TestBackgroundWorkers:
             request_dto=lyria3_dto,
             user_email=sample_user.email,
             user_id=sample_user.id,
+            user=_worker_test_user(),
         )
 
         mock_client.interactions.create.assert_called_once()
@@ -776,3 +784,16 @@ class TestLyria3Helpers:
         audio, mime = _extract_lyria3_audio(interaction)
         assert audio is None
         assert mime == "audio/mpeg"
+
+
+def _worker_test_user():
+    """WORKER_USER_FIXTURE_V1: the workers take the requesting user (OWNERSHIP_CHECK_V1).
+    An admin, so worker tests exercise generation logic and not the ownership rules,
+    which have their own tests."""
+    from unittest.mock import MagicMock as _MM
+    from src.users.user_model import UserRoleEnum as _Role
+    u = _MM()
+    u.id = 1
+    u.email = "test@example.com"
+    u.roles = [_Role.ADMIN]
+    return u
