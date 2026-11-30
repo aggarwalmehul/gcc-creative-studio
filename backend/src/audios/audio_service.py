@@ -268,8 +268,7 @@ def _process_audio_in_background(
                                         model=_tts_model,
                                         contents=[
                                             (
-                                                "Please read the following text: \n"
-                                                + request_dto.prompt
+                                                tts_prompt_text(_tts_model, request_dto.prompt)
                                             )
                                         ],
                                         config=types.GenerateContentConfig(
@@ -316,6 +315,7 @@ def _process_audio_in_background(
                                             )
                                     if not pcm_bytes:
                                         return None
+                                    pcm_bytes = pcm_from_audio_bytes(pcm_bytes)  # TTS_3_8_V1: 3.8 returns a finished WAV, 3.1 raw PCM
                                     wav_buffer = io.BytesIO()
                                     with wave.open(
                                         wav_buffer, "wb"
@@ -924,6 +924,9 @@ def _process_audio_in_background(
         )
 
 
+from src.audios.tts_text import pcm_from_audio_bytes, tts_prompt_text  # TTS_3_8_V1
+
+
 class AudioService:
     GEMINI_MODELS = {
         GenerationModelEnum.GEMINI_3_1_PRO_TTS,  # GEMINI_3_1_PRO_TTS_DEFAULT_V1
@@ -932,6 +935,7 @@ class AudioService:
         GenerationModelEnum.GEMINI_2_5_FLASH_TTS,
         GenerationModelEnum.GEMINI_2_5_FLASH_LITE_PREVIEW_TTS,
         GenerationModelEnum.GEMINI_3_1_FLASH_TTS_PREVIEW,
+        GenerationModelEnum.GEMINI_3_8_FLASH_TTS,  # TTS_3_8_V1
     }
     TTS_MODELS = {
         GenerationModelEnum.CHIRP_3,
