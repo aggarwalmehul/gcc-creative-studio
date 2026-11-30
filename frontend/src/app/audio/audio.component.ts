@@ -118,6 +118,7 @@ export class AudioComponent implements OnInit {
   geminiTtsModels: {value: GenerationModelEnum; label: string}[] = [
     // GEMINI_TTS_PRO_404_FALLBACK_V1: 3.1 Pro TTS removed (404 on Vertex for this project)
     {value: GenerationModelEnum.GEMINI_3_1_FLASH_TTS, label: 'Gemini 3.1 Flash TTS (Preview)'},
+    {value: GenerationModelEnum.GEMINI_3_8_FLASH_TTS, label: 'Gemini 3.8 Flash TTS'}, // TTS_3_8_V1
     {value: GenerationModelEnum.GEMINI_2_5_PRO_TTS, label: 'Gemini 2.5 Pro TTS'},
     {value: GenerationModelEnum.GEMINI_2_5_FLASH_TTS, label: 'Gemini 2.5 Flash TTS'},
     {value: GenerationModelEnum.GEMINI_2_5_FLASH_LITE_PREVIEW_TTS, label: 'Gemini 2.5 Flash Lite TTS (Preview)'},
