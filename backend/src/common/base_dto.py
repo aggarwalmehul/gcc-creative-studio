@@ -15,6 +15,7 @@
 
 
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
@@ -45,16 +46,13 @@ class WildcardMimeTypeEnum(str, Enum):
     AUDIO_WILDCARD = "audio/*"
 
 
-# RETIRED_TEXT_MODELS_V1: ported from upstream 2098355a. Maps retired
-# Gemini 2.5 text model IDs to active Gemini 4 equivalents at call time,
-# so stored requests/workflows that still name a 2.5 model keep working.
 RETIRED_TEXT_MODEL_REPLACEMENTS: dict[str, str] = {
     "gemini-2.5-pro": "gemini-4-argon",
     "gemini-2.5-flash": "gemini-4-hydrogen",
 }
 
 
-def normalize_retired_text_model(model) -> str:
+def normalize_retired_text_model(model: str | Enum) -> str:
     """Maps retired Gemini 2.5 text model IDs to active Gemini 4 equivalents."""
     raw_value = model.value if isinstance(model, Enum) else str(model)
     return RETIRED_TEXT_MODEL_REPLACEMENTS.get(raw_value, raw_value)
@@ -64,14 +62,10 @@ class GenerationModelEnum(str, Enum):
     """Enum representing the available generation models."""
 
     # Image-Specific Models
-    IMAGEN_4_UPSCALE_PREVIEW = "imagen-4.0-upscale-preview"
-    GEMINI_2_5_PRO = "gemini-2.5-pro"
-    GEMINI_2_5_FLASH = "gemini-2.5-flash"
     GEMINI_3_5_FLASH = "gemini-3.5-flash"
     GEMINI_1_5_FLASH = "gemini-1.5-flash"
     GEMINI_2_5_FLASH_IMAGE_PREVIEW = "gemini-2.5-flash-image-preview"
     GEMINI_2_5_FLASH_IMAGE = "gemini-2.5-flash-image"
-    GEMINI_3_PRO_PREVIEW = "gemini-3-pro-preview"
     GEMINI_3_PRO_IMAGE = "gemini-3-pro-image"
     GEMINI_3_1_FLASH_IMAGE = "gemini-3.1-flash-image"
     GEMINI_3_1_FLASH_LITE_IMAGE = "gemini-3.1-flash-lite-image"
@@ -80,12 +74,14 @@ class GenerationModelEnum(str, Enum):
     VTO = "virtual-try-on-001"
 
     # Text / LLM Models
+    GEMINI_3_8_FLASH = "gemini-3.8-flash"
     GEMINI_3_7_FLASH = "gemini-3.7-flash"
+    GEMINI_3_6_FLASH = "gemini-3.6-flash"
+    GEMINI_3_5_FLASH_LITE = "gemini-3.5-flash-lite"
     GEMINI_3_1_PRO_PREVIEW = "gemini-3.1-pro-preview"
-    GEMINI_3_1_FLASH_PREVIEW = "gemini-3.1-flash-preview"
-    GEMINI_3_1_FLASH_LITE_PREVIEW = "gemini-3.1-flash-lite-preview"
+    GEMINI_3_1_FLASH_LITE = "gemini-3.1-flash-lite"
     GEMINI_4_ARGON = "gemini-4-argon"
-    GEMINI_4_HYDROGEN = "gemini-4-hydrogen"  # RETIRED_TEXT_MODELS_V1  # ARGON_CS_PILOT_V1 (2 Nov): Workflows Generate Text node only
+    GEMINI_4_HYDROGEN = "gemini-4-hydrogen"
 
     # Video-Specific Models
     GEMINI_OMNI = "gemini-omni-generate-preview"
@@ -119,7 +115,11 @@ class GenerationModelEnum(str, Enum):
     WORKBENCH_RENDER = "workbench-render"
 
     # Deprecated models (For old generations only, do not use)
+    GEMINI_2_5_PRO = "gemini-2.5-pro"
+    GEMINI_2_5_FLASH = "gemini-2.5-flash"
     _DEPRECATED_VTO = "virtual-try-on-preview-08-04"
+    GEMINI_3_PRO_PREVIEW = "gemini-3-pro-preview"
+    GEMINI_3_1_FLASH_LITE_PREVIEW = "gemini-3.1-flash-lite-preview"
     GEMINI_3_PRO_IMAGE_PREVIEW = "gemini-3-pro-image-preview"
     GEMINI_3_1_FLASH_IMAGE_PREVIEW = "gemini-3.1-flash-image-preview"
     IMAGEN_4_001 = "imagen-4.0-generate-001"
@@ -155,11 +155,14 @@ class GenerationModelEnum(str, Enum):
     def is_gemini_omni_model(self) -> bool:
         """Returns True if the model is a Gemini Omni video model.
 
-        MODEL_CAPABILITY_PROPERTIES_V1: centralizes a check that was
-        previously duplicated as a hardcoded tuple at 7+ call sites across
-        create_veo_dto.py and veo_service.py -- see max_reference_images
-        and max_video_duration below for the same pattern applied to
-        reference-support and duration limits.
+        Omni models share Omni-only behaviour derived from this property:
+        1K-only resolution and a 3s minimum clip duration.
+
+        When adding a new Omni version, add it here AND to the explicit
+        capability lists that are not derived from this property:
+        max_reference_images, supports_omni_video_refs_and_extend (which
+        drives max_reference_videos), supports_video_extension and
+        max_video_duration.
         """
         return self in (
             GenerationModelEnum.GEMINI_OMNI,
@@ -169,37 +172,73 @@ class GenerationModelEnum(str, Enum):
         )
 
     @property
+    def supports_omni_video_refs_and_extend(self) -> bool:
+        """Returns True if the Omni model supports up to 3 video references and Extend Video."""
+        return self in (
+            GenerationModelEnum.GEMINI_OMNI_1_1_FLASH_PREVIEW,
+            GenerationModelEnum.GEMINI_OMNI_1_2_FLASH,
+        )
+
+    @property
     def max_reference_images(self) -> int:
-        """Returns the maximum number of reference images supported for
-        video generation, or 0 if the model doesn't support references.
-        MODEL_CAPABILITY_PROPERTIES_V1.
-        """
-        if self.is_gemini_omni_model or self in (
+        """Returns the maximum number of reference images supported for video generation."""
+        if self == GenerationModelEnum.GEMINI_OMNI_1_2_FLASH:
+            return 10
+        if self == GenerationModelEnum.GEMINI_OMNI_1_1_FLASH_PREVIEW:
+            return 5
+        if self in (
             GenerationModelEnum.VEO_3_1_PREVIEW,
             GenerationModelEnum.VEO_3_1_GENERATE_001,
             GenerationModelEnum.VEO_3_1_LITE_GENERATE_001,
             GenerationModelEnum.VEO_3_1_LITE_PREVIEW,
             GenerationModelEnum.VEO_3_1_FAST_GENERATE_001,
+            GenerationModelEnum.GEMINI_OMNI,
+            GenerationModelEnum.GEMINI_OMNI_FLASH_PREVIEW,
         ):
             return 3
         return 0
 
     @property
-    def max_video_duration(self) -> int:
-        """Returns the maximum supported clip duration in seconds for this
-        model. MODEL_CAPABILITY_PROPERTIES_V1: this is today's flat
-        per-model limit, matching existing behavior exactly; it does not
-        yet vary by whether frames/references/extension are present
-        (a separate, deliberately deferred refinement).
+    def max_reference_videos(self) -> int:
+        """Returns the maximum number of reference videos supported for video generation."""
+        return 3 if self.supports_omni_video_refs_and_extend else 0
+
+    @property
+    def supports_video_extension(self) -> bool:
+        """Returns True if this model supports extending an existing source video.
+
+        Explicit allowlist: only Gemini Omni 1.1/1.2 Flash and the Veo 3.1
+        family support extension. Every other model (older Veo versions,
+        retired Omni 1.0, image and audio models) returns False.
         """
+        return self in (
+            GenerationModelEnum.GEMINI_OMNI_1_2_FLASH,
+            GenerationModelEnum.GEMINI_OMNI_1_1_FLASH_PREVIEW,
+            GenerationModelEnum.VEO_3_1_GENERATE_001,
+            GenerationModelEnum.VEO_3_1_PREVIEW,
+            GenerationModelEnum.VEO_3_1_LITE_GENERATE_001,
+            GenerationModelEnum.VEO_3_1_LITE_PREVIEW,
+            GenerationModelEnum.VEO_3_1_FAST_GENERATE_001,
+        )
+
+    def max_video_duration(
+        self,
+        *,
+        has_any_references: bool = False,
+        has_source_video: bool = False,
+        has_end_frame: bool = False,
+    ) -> int:
+        """Returns the maximum supported clip duration in seconds for this model and input mode."""
+        if self == GenerationModelEnum.GEMINI_OMNI_1_2_FLASH:
+            if has_any_references or has_source_video or has_end_frame:
+                return 10
+            return 15
         if self in (
             GenerationModelEnum.GEMINI_OMNI,
             GenerationModelEnum.GEMINI_OMNI_FLASH_PREVIEW,
             GenerationModelEnum.GEMINI_OMNI_1_1_FLASH_PREVIEW,
         ):
             return 10
-        if self == GenerationModelEnum.GEMINI_OMNI_1_2_FLASH:
-            return 15
         return 8
 
     @property
@@ -364,10 +403,11 @@ class BaseDto(BaseModel):
 
 class AssetReferenceDto(BaseDto):
     id: int = Field(description="The ID of the asset.")
-    type: str = Field(
+    type: Literal["source_asset", "media_item"] = Field(
         description="The type of asset: 'source_asset' or 'media_item'."
     )
     index: int | None = Field(
         default=0,
+        ge=0,
         description="The index of the media in the media item (if applicable).",
     )

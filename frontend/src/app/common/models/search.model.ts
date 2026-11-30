@@ -81,8 +81,6 @@ export type VeoRequest = {
   useBrandGuidelines: boolean;
   enhancePrompt?: boolean;
   referenceImages?: ReferenceImageDto[];
-  referenceVideo?: AssetReferenceDto | null;
-  referenceAudio?: AssetReferenceDto | null;
   parentMediaItemId?: number | null;
   resolution?: '1K' | '2K' | '4K';
   referenceVideos?: AssetReferenceDto[] | null; // MULTI_VIDEO_UI_V1
@@ -157,12 +155,5 @@ export interface ReferenceVideo {
   id: number;
   type: 'source_asset' | 'media_item';
   previewUrl: string;
-  index?: number;
-}
-
-export interface ReferenceAudio {
-  id: number;
-  type: 'source_asset' | 'media_item';
-  name: string;
   index?: number;
 }

@@ -16,7 +16,9 @@
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
+from google.genai import errors
 
 from src.images.dto.create_imagen_dto import CreateImagenDto
 from src.multimodal.gemini_service import (
@@ -109,6 +111,147 @@ def test_generate_text_success(gemini_service):
     res = gemini_service.generate_text("Hello")
 
     assert res == "Plain text answer"
+
+
+def test_config_service_defaults_gemini_models_to_argon(monkeypatch):
+    from src.config.config_service import ConfigService
+
+    monkeypatch.delenv("GEMINI_MODEL_ID", raising=False)
+    monkeypatch.delenv("GEMINI_AUDIO_ANALYSIS_MODEL_ID", raising=False)
+
+    cfg = ConfigService(_env_file=None, PROJECT_ID="test-proj")
+
+    assert cfg.GEMINI_MODEL_ID == "gemini-4-argon"
+    assert cfg.GEMINI_AUDIO_ANALYSIS_MODEL_ID == "gemini-4-argon"
+
+
+def test_config_service_respects_gemini_model_id_env_override(monkeypatch):
+    from src.config.config_service import ConfigService
+
+    monkeypatch.setenv("GEMINI_MODEL_ID", "gemini-3.8-flash")
+
+    cfg = ConfigService(_env_file=None, PROJECT_ID="test-proj")
+
+    assert cfg.GEMINI_MODEL_ID == "gemini-3.8-flash"
+
+
+def test_gemini_service_default_rewriter_and_pdf_extraction_use_argon(
+    gemini_service,
+):
+    mock_response = MagicMock()
+    mock_response.text = (
+        '{"color_palette": ["#000"], "tone_of_voice_summary": "cool",'
+        ' "visual_style_summary": "sleek", "workspace_id": "123"}'
+    )
+    gemini_service.client.models.generate_content.return_value = mock_response
+
+    assert gemini_service.rewriter_model == "gemini-4-argon"
+    gemini_service.extract_brand_info_from_pdf("gs://bucket/file.pdf")
+
+    call_kwargs = gemini_service.client.models.generate_content.call_args.kwargs
+    assert call_kwargs["model"] == "gemini-4-argon"
+
+
+@pytest.mark.parametrize(
+    ("input_model", "expected_model"),
+    [
+        ("gemini-2.5-pro", "gemini-4-argon"),
+        ("gemini-2.5-flash", "gemini-4-hydrogen"),
+    ],
+)
+def test_generate_text_normalizes_retired_model_id_override(
+    gemini_service, input_model, expected_model
+):
+    mock_response = MagicMock()
+    mock_response.text = "Plain text answer"
+    gemini_service.client.models.generate_content.return_value = mock_response
+
+    res = gemini_service.generate_text("Hello", model_id=input_model)
+
+    assert res == "Plain text answer"
+    call_kwargs = gemini_service.client.models.generate_content.call_args.kwargs
+    assert call_kwargs["model"] == expected_model
+
+
+def test_generate_text_without_model_id_honors_rewriter_model_override(
+    gemini_service,
+):
+    mock_response = MagicMock()
+    mock_response.text = "Plain text answer"
+    gemini_service.client.models.generate_content.return_value = mock_response
+    gemini_service.rewriter_model = "gemini-3.8-flash"
+
+    res = gemini_service.generate_text("Hello")
+
+    assert res == "Plain text answer"
+    call_kwargs = gemini_service.client.models.generate_content.call_args.kwargs
+    assert call_kwargs["model"] == "gemini-3.8-flash"
+
+
+@pytest.mark.parametrize(
+    ("input_model", "expected_model"),
+    [
+        ("gemini-2.5-pro", "gemini-4-argon"),
+        ("gemini-2.5-flash", "gemini-4-hydrogen"),
+    ],
+)
+def test_generate_media_metadata_normalizes_retired_models(
+    gemini_service, input_model, expected_model
+):
+    mock_response = MagicMock()
+    mock_response.text = '{"items": [{"title": "Media Title", "description": "Media Description"}]}'
+    gemini_service.client.models.generate_content.return_value = mock_response
+
+    gemini_service.generate_media_metadata(
+        prompt="Describe this asset",
+        media_uris=None,
+        model_name=input_model,
+    )
+
+    call_kwargs = gemini_service.client.models.generate_content.call_args.kwargs
+    assert call_kwargs["model"] == expected_model
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("input_model", "expected_model"),
+    [
+        ("gemini-2.5-pro", "gemini-4-argon"),
+        ("gemini-2.5-flash", "gemini-4-hydrogen"),
+    ],
+)
+async def test_generate_multimodal_normalizes_retired_models(
+    gemini_service, input_model, expected_model
+):
+    import inspect
+    from typing import Any
+
+    from src.multimodal.dto.multimodal_generation_request_dto import (
+        MultimodalGenerationRequestDto,
+    )
+    from src.users.user_model import UserModel
+
+    request = MultimodalGenerationRequestDto(
+        workspace_id=1,
+        prompt="Summarize this.",
+        model=input_model,
+    )
+    gemini_service.client.aio.models.generate_content = AsyncMock(
+        return_value=MagicMock(text="Summary")
+    )
+
+    generate_fn: Any = gemini_service.generate_multimodal
+    if "current_user" in inspect.signature(generate_fn).parameters:
+        current_user = UserModel(id=1, email="user@test.com", name="User")
+        res = await generate_fn(request, current_user=current_user)
+    else:
+        res = await generate_fn(request)
+
+    assert res == "Summary"
+    call_kwargs = (
+        gemini_service.client.aio.models.generate_content.call_args.kwargs
+    )
+    assert call_kwargs["model"] == expected_model
 
 
 def test_extract_brand_info_from_pdf_success(gemini_service):
@@ -796,3 +939,112 @@ async def test_enhance_prompt_from_dto_frames_to_video_media_items(
     assert "Seamless Motion & Temporal Continuity" in res
     assert "between the provided START FRAME and END FRAME" in res
 
+# --- L1 retry predicate ----------------------------------
+
+
+def _genai_error(code: int, message: str, status: str) -> errors.APIError:
+    error_class = errors.ClientError if code < 500 else errors.ServerError
+    return error_class(
+        code, {"error": {"code": code, "message": message, "status": status}}
+    )
+
+
+def _call_generate_text(service: GeminiService) -> str:
+    return service.generate_text("Hello")
+
+
+def _call_generate_structured_prompt(service: GeminiService) -> str:
+    return service.generate_structured_prompt(
+        original_prompt="test",
+        target_type=PromptTargetEnum.IMAGE,
+        prompt_template="enhance:",
+        response_mime_type=ResponseMimeTypeEnum.TEXT,
+    )
+
+
+L1_METHODS = [
+    pytest.param("generate_text", _call_generate_text, id="generate_text"),
+    pytest.param(
+        "generate_structured_prompt",
+        _call_generate_structured_prompt,
+        id="generate_structured_prompt",
+    ),
+]
+RETRIED_ERRORS = [
+    pytest.param(
+        _genai_error(429, "Resource exhausted", "RESOURCE_EXHAUSTED"), id="429"
+    ),
+    pytest.param(
+        _genai_error(
+            503, "The service is currently unavailable.", "UNAVAILABLE"
+        ),
+        id="503",
+    ),
+    pytest.param(httpx.ConnectError("connection refused"), id="network"),
+]
+NOT_RETRIED_ERRORS = [
+    pytest.param(
+        _genai_error(
+            400,
+            "The prompt was blocked due to safety reasons",
+            "INVALID_ARGUMENT",
+        ),
+        id="safety-block",
+    ),
+    pytest.param(
+        _genai_error(400, "Invalid argument", "INVALID_ARGUMENT"), id="400"
+    ),
+    pytest.param(_genai_error(500, "Internal error", "INTERNAL"), id="500"),
+]
+
+
+@pytest.mark.parametrize("error", RETRIED_ERRORS)
+@pytest.mark.parametrize(("method_name", "invoke"), L1_METHODS)
+def test_l1_retries_quota_unavailable_and_network_errors(
+    gemini_service, method_name, invoke, error
+):
+    generate_content = gemini_service.client.models.generate_content
+    generate_content.side_effect = [error, MagicMock(text="ok")]
+
+    with patch.object(
+        getattr(GeminiService, method_name).retry, "sleep"
+    ) as sleep:
+        assert invoke(gemini_service) == "ok"
+
+    assert generate_content.call_count == 2
+    sleep.assert_called_once()
+
+
+@pytest.mark.parametrize("error", NOT_RETRIED_ERRORS)
+@pytest.mark.parametrize(("method_name", "invoke"), L1_METHODS)
+def test_l1_does_not_retry_safety_blocks_or_other_errors(
+    gemini_service, method_name, invoke, error
+):
+    generate_content = gemini_service.client.models.generate_content
+    generate_content.side_effect = error
+
+    with patch.object(
+        getattr(GeminiService, method_name).retry, "sleep"
+    ) as sleep:
+        with pytest.raises(type(error)):
+            invoke(gemini_service)
+
+    assert generate_content.call_count == 1
+    sleep.assert_not_called()
+
+
+@pytest.mark.parametrize(("method_name", "invoke"), L1_METHODS)
+def test_l1_gives_up_after_three_attempts(gemini_service, method_name, invoke):
+    generate_content = gemini_service.client.models.generate_content
+    generate_content.side_effect = _genai_error(
+        429, "Resource exhausted", "RESOURCE_EXHAUSTED"
+    )
+
+    with patch.object(
+        getattr(GeminiService, method_name).retry, "sleep"
+    ) as sleep:
+        with pytest.raises(errors.ClientError):
+            invoke(gemini_service)
+
+    assert generate_content.call_count == 3
+    assert sleep.call_count == 2

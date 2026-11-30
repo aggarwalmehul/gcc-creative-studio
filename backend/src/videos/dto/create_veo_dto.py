@@ -16,7 +16,7 @@
 from typing import Annotated, Literal
 
 from fastapi import Query
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, PositiveInt, field_validator, model_validator
 
 from src.common.base_dto import (
     AspectRatioEnum,
@@ -42,6 +42,39 @@ class ReferenceImageDto(BaseDto):
     reference_type: ReferenceImageTypeEnum = Field(
         default=ReferenceImageTypeEnum.ASSET
     )
+
+
+def reference_image_key(img: ReferenceImageDto) -> tuple[int, str]:
+    """Returns the identity of a reference image.
+
+    The role is part of the identity, so the same image used once as an
+    ASSET and once as a STYLE reference counts as two distinct references.
+    """
+    return (img.asset_id, ReferenceImageTypeEnum(img.reference_type).value)
+
+
+def dedupe_reference_images(
+    images: list[ReferenceImageDto] | None,
+) -> list[ReferenceImageDto]:
+    """Drops exact duplicate reference images while preserving order."""
+    seen: set[tuple[int, str]] = set()
+    unique: list[ReferenceImageDto] = []
+    for img in images or []:
+        key = reference_image_key(img)
+        if key not in seen:
+            seen.add(key)
+            unique.append(img)
+    return unique
+
+
+def reference_video_key(ref: AssetReferenceDto) -> tuple[str, int, int]:
+    """Returns the identity of a reference video.
+
+    Gallery media items can hold several videos, so their index is part of
+    the identity; source assets hold one video and ignore the index.
+    """
+    index = (ref.index or 0) if ref.type == "media_item" else 0
+    return (ref.type, ref.id, index)
 
 
 class CreateVeoDto(BaseDto):
@@ -111,14 +144,7 @@ class CreateVeoDto(BaseDto):
         default=8,
         ge=1,
         le=15,
-        # GEMINI_OMNI_1_2_V1: raised from 10 to 15 so Omni 1.2 Flash's new
-        # native 15s clips aren't rejected here before the model-specific
-        # @model_validator below ever runs. This is intentionally the
-        # loosest, model-agnostic ceiling -- the actual per-model limits
-        # (8s for Veo, 10s for Omni/Omni 1.1, 15s for Omni 1.2) are still
-        # enforced correctly by validate_video_duration_and_resolution's
-        # max_duration logic, which runs after this field-level check.
-        description="Duration in seconds for the videos to generate (between 1 and 15 secs, subject to a lower per-model maximum).",
+        description="Duration in seconds for the videos to generate (between 1 and 15 secs; the per-model maximum is enforced in validate_cross_fields).",
     )
     start_image_asset_id: AssetReferenceDto | None = Field(
         default=None,
@@ -146,12 +172,17 @@ class CreateVeoDto(BaseDto):
     )
     reference_images: list[ReferenceImageDto] | None = Field(
         default=None,
-        max_length=3,
+        max_length=10,
         description="A list of reference images, each with an ID and a type (ASSET or STYLE).",
+    )
+    reference_videos: list[AssetReferenceDto] | None = Field(
+        default=None,
+        max_length=3,
+        description="A list of up to 3 reference videos (source assets or gallery media items).",
     )
     reference_video: AssetReferenceDto | None = Field(
         default=None,
-        description="Object containing ID and type of asset to use as a reference video.",
+        description="Deprecated singular reference video; normalized into reference_videos.",
     )
     folder_id: int | None = Field(
         default=None,
@@ -165,7 +196,7 @@ class CreateVeoDto(BaseDto):
     )
     reference_audio: AssetReferenceDto | None = Field(
         default=None,
-        description="Object containing ID and type of asset to use as a reference audio.",
+        description="Deprecated reference audio field; audio references are rejected for video generation.",
     )
     parent_media_item_id: int | None = Field(
         default=None,
@@ -178,6 +209,10 @@ class CreateVeoDto(BaseDto):
     resolution: Literal["1K", "2K", "4K"] = Field(
         default="1K",
         description="Resolution of the generated videos.",
+    )
+    folder_id: PositiveInt | None = Field(
+        default=None,
+        description="Optional gallery folder (same workspace) to save the generated media into. Defaults to the root folder.",
     )
 
     def all_reference_videos(self) -> list[AssetReferenceDto]:
@@ -197,15 +232,24 @@ class CreateVeoDto(BaseDto):
     @model_validator(mode="after")
     def validate_cross_fields(self) -> "CreateVeoDto":
         """Performs several validations:
-        1. Ensures that source_media_items have a valid role.
-        2. Ensures references are not used with start/end frames or source videos.
-        3. Ensures reference image roles are only used with correct model.
-        4. Validates model-specific resolution limits.
-        5. Validates model-specific duration limits.
+        1. Rejects unsupported audio references across all models.
+        2. Ensures that source_media_items have a valid role.
+        3. Ensures references are not used with start/end frames or source videos.
+        4. Enforces per-model reference image, reference video, and extension support.
+        5. Validates model-specific resolution and mode-aware duration limits.
         """
         conflicting_roles_present = False
         reference_roles_present = False
         model = self.generation_model
+
+        has_audio_role = any(
+            item.role == AssetRoleEnum.AUDIO_REFERENCE
+            for item in (self.source_media_items or [])
+        )
+        if self.reference_audio is not None or has_audio_role:
+            raise ValueError(
+                "Audio reference is not supported for video generation."
+            )
 
         if self.source_media_items:
             non_reference_roles = {
@@ -216,6 +260,7 @@ class CreateVeoDto(BaseDto):
             reference_roles = {
                 AssetRoleEnum.IMAGE_REFERENCE_ASSET,
                 AssetRoleEnum.IMAGE_REFERENCE_STYLE,
+                AssetRoleEnum.VIDEO_REFERENCE,
             }
             valid_roles = non_reference_roles.union(reference_roles)
 
@@ -229,109 +274,138 @@ class CreateVeoDto(BaseDto):
                 if item.role in reference_roles:
                     reference_roles_present = True
 
-        # REFERENCE_DEDUP_V1: ported from upstream. Drops exact-duplicate
-        # reference images across reference_images and source_media_items.
-        # Role is part of the key, so one image used as both ASSET and
-        # STYLE is kept twice. Video refs and count limits are not touched.
+        # Normalize and deduplicate reference videos across reference_videos,
+        # legacy reference_video, and VIDEO_REFERENCE source_media_items.
+        normalized_ref_videos: list[AssetReferenceDto] = []
+        seen_video_keys: set[tuple[str, int, int]] = set()
+        raw_video_refs = list(self.reference_videos or [])
+        if self.reference_video is not None:
+            raw_video_refs.append(self.reference_video)
+
+        for ref in raw_video_refs:
+            key = reference_video_key(ref)
+            if key not in seen_video_keys:
+                seen_video_keys.add(key)
+                normalized_ref_videos.append(ref)
+
+        self.reference_videos = normalized_ref_videos or None
+        self.reference_video = None
+
+        for item in self.source_media_items or []:
+            if item.role == AssetRoleEnum.VIDEO_REFERENCE:
+                seen_video_keys.add(
+                    ("media_item", item.media_item_id, item.media_index or 0)
+                )
+
+        # Deduplicate reference images in-place across reference_images and source_media_items.
+        # The role is part of the key so the same image used as both
+        # ASSET and STYLE is kept twice; exact duplicates still collapse.
+        # Keys are namespaced by origin so both lists share one counter.
         seen_image_keys: set[tuple] = set()
         if self.reference_images is not None:
-            dedup_ref_images = []
+            dedup_ref_images: list[ReferenceImageDto] = []
             for img in self.reference_images:
-                key = ("source_asset", img.asset_id, str(img.reference_type))
+                key = ("source_asset", *reference_image_key(img))
                 if key not in seen_image_keys:
                     seen_image_keys.add(key)
                     dedup_ref_images.append(img)
             self.reference_images = dedup_ref_images or None
 
         if self.source_media_items is not None:
-            dedup_media_items = []
+            dedup_media_items: list[SourceMediaItemLink] = []
             for item in self.source_media_items:
                 if item.role in {
                     AssetRoleEnum.IMAGE_REFERENCE_ASSET,
                     AssetRoleEnum.IMAGE_REFERENCE_STYLE,
                 }:
-                    key = ("media_item", item.media_item_id,
-                           item.media_index or 0, str(item.role))
+                    key = (
+                        "media_item",
+                        item.media_item_id,
+                        item.media_index or 0,
+                        AssetRoleEnum(item.role).value,
+                    )
                     if key in seen_image_keys:
                         continue
                     seen_image_keys.add(key)
                 dedup_media_items.append(item)
             self.source_media_items = dedup_media_items or None
 
+        total_reference_images = len(seen_image_keys)
+        total_reference_videos = len(seen_video_keys)
+
         has_asset_references = (
-            bool(self.reference_images)
-            or bool(self.reference_video)
-            or bool(self.reference_videos)
-            or bool(self.reference_audio)
+            total_reference_images > 0 or total_reference_videos > 0
         )
         has_any_references = has_asset_references or reference_roles_present
 
-        # MULTI_VIDEO_REFS_V1: Omni 1.1/1.2 accept up to 3 reference videos;
-        # every other model keeps the legacy limit of one.
-        n_ref_videos = len(self.all_reference_videos())
-        max_ref_videos = 3 if model in (
-            GenerationModelEnum.GEMINI_OMNI_1_1_FLASH_PREVIEW,
-            GenerationModelEnum.GEMINI_OMNI_1_2_FLASH,
-        ) else 1
-        if n_ref_videos > max_ref_videos:
-            raise ValueError(
-                f"Model '{model.value}' supports up to {max_ref_videos} reference "
-                f"video(s) (got {n_ref_videos})."
-            )
+        has_start_frame = bool(self.start_image_asset_id) or any(
+            i.role == AssetRoleEnum.START_FRAME
+            for i in (self.source_media_items or [])
+        )
+        has_end_frame = bool(self.end_image_asset_id) or any(
+            i.role == AssetRoleEnum.END_FRAME
+            for i in (self.source_media_items or [])
+        )
+        has_source_video = bool(self.source_video_asset_id) or any(
+            i.role == AssetRoleEnum.VIDEO_EXTENSION_SOURCE
+            for i in (self.source_media_items or [])
+        )
 
-        # OMNI_REF_VIDEO_DURATION_CAP_V1: with reference videos attached, the
-        # Interactions API treats the request as an extension and caps output
-        # at 10s ("Extension duration 15 seconds exceeds maximum duration 10
-        # seconds" -- confirmed on media item 3848, 25 Nov). Reject here with
-        # an immediate 422 instead of a ~2.5 min failed job.
-        if (
-            n_ref_videos > 0
-            and model in (
-                GenerationModelEnum.GEMINI_OMNI_1_1_FLASH_PREVIEW,
-                GenerationModelEnum.GEMINI_OMNI_1_2_FLASH,
-            )
-            and self.duration_seconds
-            and self.duration_seconds > 10
-        ):
+        if not has_source_video and not self.prompt.strip():
             raise ValueError(
-                f"With reference videos attached, '{model.value}' supports a "
-                f"maximum duration of 10 seconds (got {self.duration_seconds}s)."
+                "Prompt is required unless extending a source video."
             )
 
         if has_any_references:
-            # MODEL_CAPABILITY_PROPERTIES_V1: was a 9-member hardcoded set,
-            # duplicated across 7+ locations in this file + veo_service.py;
-            # now centralized in GenerationModelEnum.max_reference_images.
             if model.max_reference_images == 0:
+                supported = ", ".join(
+                    f"'{m.value}'"
+                    for m in GenerationModelEnum
+                    if m.max_reference_images > 0
+                )
                 raise ValueError(
-                    "Reference images/media are only supported by the "
-                    f"'{GenerationModelEnum.VEO_3_1_PREVIEW.value}' model, "
-                    f"'{GenerationModelEnum.VEO_3_1_GENERATE_001.value}' model, "
-                    f"'{GenerationModelEnum.VEO_3_1_LITE_GENERATE_001.value}' model, "
-                    f"'{GenerationModelEnum.VEO_3_1_LITE_PREVIEW.value}' model, "
-                    f"'{GenerationModelEnum.VEO_3_1_FAST_GENERATE_001.value}' model, "
-                    f"'{GenerationModelEnum.GEMINI_OMNI.value}' model, "
-                    f"'{GenerationModelEnum.GEMINI_OMNI_FLASH_PREVIEW.value}' model, or "
-                    f"'{GenerationModelEnum.GEMINI_OMNI_1_1_FLASH_PREVIEW.value}' model, or "
-                    f"'{GenerationModelEnum.GEMINI_OMNI_1_2_FLASH.value}' model.",
+                    f"Model '{model.value}' does not support reference "
+                    "images/media. Reference images/media are only "
+                    f"supported by: {supported}.",
                 )
 
-            start_image_present = bool(self.start_image_asset_id)
-            end_image_present = bool(self.end_image_asset_id)
-            source_video_present = bool(self.source_video_asset_id)
-
             if (
-                start_image_present
-                or end_image_present
-                or source_video_present
+                has_start_frame
+                or has_end_frame
+                or has_source_video
                 or conflicting_roles_present
             ):
                 raise ValueError(
                     "Reference media cannot be used at the same time as a start frame, end frame, or source video.",
                 )
 
+        max_reference_videos = model.max_reference_videos
+        if total_reference_videos > 0:
+            if max_reference_videos == 0:
+                raise ValueError(
+                    f"Model '{model.value}' does not support Video as reference. "
+                    "Video reference is only supported by Gemini Omni 1.1 Flash and 1.2 Flash models."
+                )
+            if total_reference_videos > max_reference_videos:
+                raise ValueError(
+                    f"Model '{model.value}' supports up to {max_reference_videos} reference videos "
+                    f"(got {total_reference_videos})."
+                )
+
+        if has_source_video and not model.supports_video_extension:
+            raise ValueError(
+                f"Model '{model.value}' does not support video extension."
+            )
+
+        max_reference_images = model.max_reference_images
+        if total_reference_images > max_reference_images:
+            raise ValueError(
+                f"Model '{model.value}' supports up to {max_reference_images} reference images "
+                f"(got {total_reference_images})."
+            )
+
         # Validate model-specific resolution limits
-        if model.is_gemini_omni_model:  # MODEL_CAPABILITY_PROPERTIES_V1
+        if model.is_gemini_omni_model:
             allowed_resolutions = {"1K"}
         elif model in (
             GenerationModelEnum.VEO_3_1_LITE_GENERATE_001,
@@ -348,9 +422,17 @@ class CreateVeoDto(BaseDto):
             )
 
         # Validate model-specific duration limits
-        # MODEL_CAPABILITY_PROPERTIES_V1: centralized in
-        # GenerationModelEnum.max_video_duration (base_dto.py).
-        max_duration = model.max_video_duration
+        if model.is_gemini_omni_model and self.duration_seconds < 3:
+            raise ValueError(
+                f"Model '{model.value}' requires a minimum duration of 3s "
+                f"(got '{self.duration_seconds}s')."
+            )
+
+        max_duration = model.max_video_duration(
+            has_any_references=has_any_references,
+            has_source_video=has_source_video,
+            has_end_frame=has_end_frame,
+        )
 
         if self.duration_seconds > max_duration:
             raise ValueError(
