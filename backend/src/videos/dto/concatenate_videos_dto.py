@@ -48,6 +48,12 @@ class ConcatenateVideosDto(BaseDto):
         default=AspectRatioEnum.RATIO_16_9,
         description="Aspect ratio of the image.",
     )
+    # CONCAT_FOLDER_ID_V1: start_video_concatenation_job passes request_dto.folder_id to resolve_output_folder_id (OUTPUT_FOLDER_V1)
+    folder_id: int | None = Field(
+        default=None,
+        ge=1,
+        description="Optional gallery folder (same workspace) to save the concatenated video into. Defaults to the root folder.",
+    )
 
     @model_validator(mode="after")
     def validate_inputs(self) -> "ConcatenateVideosDto":
