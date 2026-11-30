@@ -490,6 +490,23 @@ export const MODEL_CONFIGS: GenerationModelConfig[] = [
     },
   },
   {
+    value: 'gemini-3.8-flash-tts', // TTS_3_8_V1
+    viewValue: 'Gemini 3.8 Flash TTS',
+    type: 'AUDIO',
+    icon: 'record_voice_over',
+    capabilities: {
+      supportedModes: ['Text to Audio'],
+      maxReferenceImages: 0,
+      supportedAspectRatios: [],
+      supportedResolutions: [],
+      supportedDurations: [],
+      supportsVoice: true,
+      supportsLanguage: true,
+      supportsSeed: false,
+      supportsNegativePrompt: false,
+    },
+  },
+  {
     value: 'chirp_3',
     viewValue: 'Chirp',
     type: 'AUDIO',
