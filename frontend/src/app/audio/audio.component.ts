@@ -114,11 +114,11 @@ export class AudioComponent implements OnInit {
   selectedVoice: VoiceEnum | string = VoiceEnum.PUCK;
 
   // GEMINI_3_1_PRO_TTS_DEFAULT_V1: Gemini 3.1 Pro TTS is now the default checked option.
-  selectedGeminiTtsModel: GenerationModelEnum = GenerationModelEnum.GEMINI_3_1_FLASH_TTS; // GEMINI_TTS_PRO_404_FALLBACK_V1
+  selectedGeminiTtsModel: GenerationModelEnum = GenerationModelEnum.GEMINI_3_8_FLASH_TTS; // GEMINI_TTS_PRO_404_FALLBACK_V1
   geminiTtsModels: {value: GenerationModelEnum; label: string}[] = [
     // GEMINI_TTS_PRO_404_FALLBACK_V1: 3.1 Pro TTS removed (404 on Vertex for this project)
-    {value: GenerationModelEnum.GEMINI_3_1_FLASH_TTS, label: 'Gemini 3.1 Flash TTS (Preview)'},
     {value: GenerationModelEnum.GEMINI_3_8_FLASH_TTS, label: 'Gemini 3.8 Flash TTS'}, // TTS_3_8_V1
+    {value: GenerationModelEnum.GEMINI_3_1_FLASH_TTS, label: 'Gemini 3.1 Flash TTS (Preview)'},
     {value: GenerationModelEnum.GEMINI_2_5_PRO_TTS, label: 'Gemini 2.5 Pro TTS'},
     {value: GenerationModelEnum.GEMINI_2_5_FLASH_TTS, label: 'Gemini 2.5 Flash TTS'},
     {value: GenerationModelEnum.GEMINI_2_5_FLASH_LITE_PREVIEW_TTS, label: 'Gemini 2.5 Flash Lite TTS (Preview)'},
@@ -263,7 +263,10 @@ export class AudioComponent implements OnInit {
     this.selectedLanguage = state.selectedLanguage as LanguageEnum;
     this.selectedVoice = state.selectedVoice as VoiceEnum;
     if (state.selectedGeminiTtsModel) {
-      this.selectedGeminiTtsModel = state.selectedGeminiTtsModel as GenerationModelEnum;
+      this.selectedGeminiTtsModel =
+          state.selectedGeminiTtsModel === 'gemini-3.1-flash-tts-preview'
+            ? GenerationModelEnum.GEMINI_3_8_FLASH_TTS // TTS_3_8_DEFAULT_V1: 3.1 preview is being retired
+            : (state.selectedGeminiTtsModel as GenerationModelEnum);
     }
     // LYRIA_3_PRO_UPGRADE_V1 (reference images intentionally NOT restored --
     // asset selections don't persist across sessions, same as other
