@@ -531,6 +531,30 @@ describe('FlowPromptBoxComponent', () => {
       );
     }));
 
+    it('should allow 15s in Ingredients to Video until a reference video is attached (OMNI_15S_INGREDIENTS_V1)', fakeAsync(() => {
+      const omni12 = MODEL_CONFIGS.find(
+        m => m.value === 'gemini-omni-1.2-flash',
+      )!;
+      component.selectedGenerationModel = omni12.viewValue;
+      component.mode = 'Ingredients to Video';
+      component.referenceVideos = [];
+      component.selectDuration(15);
+      snackBarSpy.open.calls.reset();
+
+      component.ngOnChanges({
+        referenceVideos: new SimpleChange(null, [], false),
+      });
+      tick();
+      expect(component.selectedDuration()).toBe(15);
+
+      component.referenceVideos = [{id: 1, type: 'media_item'}] as any;
+      component.ngOnChanges({
+        referenceVideos: new SimpleChange([], component.referenceVideos, false),
+      });
+      tick();
+      expect(component.selectedDuration()).toBe(10);
+    }));
+
     it('should render movie icon placeholder without broken img when referenceVideo previewUrl is empty', () => {
       const omni12 = MODEL_CONFIGS.find(
         m => m.value === 'gemini-omni-1.2-flash',

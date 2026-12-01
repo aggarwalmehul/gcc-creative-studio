@@ -30,7 +30,7 @@ export interface ModelCapability {
   supportedModes: GenerationMode[];
   maxReferenceImages: number; // Max images for ingredients/frames modes
   maxReferenceVideos?: number; // Max videos for ingredients mode
-  maxConstrainedDuration?: number; // Max duration (s) when constrained by refs, extend, or end frame
+  maxConstrainedDuration?: number; // Max duration (s) when a reference video, extend, or an end frame is used; image references keep the full length
   supportedAspectRatios: string[]; // e.g., ['16:9', '1:1']
   supportedResolutions: ('1K' | '2K' | '4K')[]; // e.g., ['1K', '2K', '4K']
   supportedDurations: number[];
@@ -617,6 +617,7 @@ export function getSupportedModelDurations(
   mode: string,
   resolution: '1K' | '2K' | '4K' = '1K',
   hasEndFrame = false,
+  hasReferenceVideo?: boolean,
 ): number[] {
   const baseDurations = model?.capabilities?.supportedDurations ?? [];
   if (baseDurations.length === 0) {
@@ -629,10 +630,13 @@ export function getSupportedModelDurations(
     return longest ? [longest] : [];
   }
 
+  // OMNI_15S_INGREDIENTS_V1: in Ingredients mode only a reference VIDEO caps the length. Image references keep the full
+  // length (jobs 3969 and 4000 produced 15 s clips with image references). hasReferenceVideo undefined
+  // keeps the old behaviour for callers that do not pass it (Workflows).
   const constrainedMax = model?.capabilities?.maxConstrainedDuration;
   if (
     constrainedMax !== undefined &&
-    (mode === 'Ingredients to Video' ||
+    ((mode === 'Ingredients to Video' && hasReferenceVideo !== false) ||
       mode === 'Extend Video' ||
       (mode === 'Frames to Video' && hasEndFrame))
   ) {

@@ -285,6 +285,7 @@ export class FlowPromptBoxComponent implements OnInit, OnChanges, OnDestroy {
       'duration',
       'image1Preview',
       'image2Preview',
+      'referenceVideos', // OMNI_15S_INGREDIENTS_V1
     ];
     const changedRelevant = relevantKeys.filter(key => key in changes);
     if (changedRelevant.length === 0) {
@@ -458,6 +459,7 @@ export class FlowPromptBoxComponent implements OnInit, OnChanges, OnDestroy {
       this.selectedMode(),
       effectiveResolution,
       Boolean(this.image2Preview),
+      (this.referenceVideos?.length ?? 0) > 0, // OMNI_15S_INGREDIENTS_V1
     );
   }
 
