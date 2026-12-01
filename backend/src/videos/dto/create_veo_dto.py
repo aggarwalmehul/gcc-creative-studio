@@ -429,7 +429,7 @@ class CreateVeoDto(BaseDto):
             )
 
         max_duration = model.max_video_duration(
-            has_any_references=has_any_references,
+            has_any_references=total_reference_videos > 0,  # OMNI_IMAGE_REF_15S_V1: only video references cap Omni 1.2 at 10 s
             has_source_video=has_source_video,
             has_end_frame=has_end_frame,
         )

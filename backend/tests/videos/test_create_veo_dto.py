@@ -351,21 +351,18 @@ def test_validate_duration_seconds_omni_1_2_flash_mode_aware():
         )
     assert "Maximum supported duration: 10s" in str(exc_info.value)
 
-    # Reference images cap at 10s
-    with pytest.raises(ValidationError) as exc_info:
-        CreateVeoDto(
-            prompt="Test",
-            workspace_id=1,
-            generation_model=GenerationModelEnum.GEMINI_OMNI_1_2_FLASH,
-            reference_images=[
-                ReferenceImageDto(
-                    asset_id=1,
-                    reference_type=ReferenceImageTypeEnum.ASSET,
-                )
-            ],
-            duration_seconds=12,
-        )
-    assert "Maximum supported duration: 10s" in str(exc_info.value)
+    # OMNI_IMAGE_REF_15S_V1: reference IMAGES keep 15s on Omni 1.2. Our own jobs 3969 and 3935 completed at 15s with
+    # image references (3969 measured 15.04s). Reference videos, an end frame and a source video still cap at 10s.
+    dto_ref_img = CreateVeoDto(
+        prompt="Test",
+        workspace_id=1,
+        generation_model=GenerationModelEnum.GEMINI_OMNI_1_2_FLASH,
+        reference_images=[
+            ReferenceImageDto(asset_id=1, reference_type=ReferenceImageTypeEnum.ASSET)
+        ],
+        duration_seconds=15,
+    )
+    assert dto_ref_img.duration_seconds == 15
 
     # Video extension caps at 10s
     with pytest.raises(ValidationError) as exc_info:
