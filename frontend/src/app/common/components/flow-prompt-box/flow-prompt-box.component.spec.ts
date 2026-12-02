@@ -401,7 +401,12 @@ describe('FlowPromptBoxComponent', () => {
       expect(component.getSelectedModelDurations()).toEqual([4, 6, 8, 10]);
 
       component.mode = 'Ingredients to Video';
+      // OMNI_15S_INGREDIENTS_V1: only a reference VIDEO caps Ingredients mode at 10s
+      component.referenceVideos = [];
+      expect(component.getSelectedModelDurations()).toEqual([4, 6, 8, 10, 12, 15]);
+      component.referenceVideos = [{id: 1, type: 'media_item'}] as any;
       expect(component.getSelectedModelDurations()).toEqual([4, 6, 8, 10]);
+      component.referenceVideos = [];
 
       component.mode = 'Extend Video';
       expect(component.getSelectedModelDurations()).toEqual([4, 6, 8, 10]);
@@ -414,6 +419,7 @@ describe('FlowPromptBoxComponent', () => {
       spyOn(component.durationChanged, 'emit');
       component.selectedGenerationModel = omni12.viewValue;
       component.mode = 'Ingredients to Video';
+      component.referenceVideos = [{id: 1, type: 'media_item'}] as any; // OMNI_15S_INGREDIENTS_V1: a reference video keeps the 10s cap
       component.duration = 15;
 
       // Initial hydration should clamp silently without firing snackbar
