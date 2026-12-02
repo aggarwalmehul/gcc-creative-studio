@@ -1812,8 +1812,10 @@ class TestBackgroundWorkers:
             assert call_args[0] == 1234
             update_dict = call_args[1]
             assert update_dict["status"] == JobStatusEnum.FAILED
-            # DB receives the complete raw exception string for developer insights
-            assert update_dict["error_message"] == raw_error_str
+            # CLASSIFY_QUOTE_STYLE_V1: the worker stores the classified text, which carries Google's own reason;
+            # the complete raw exception stays in the structured log.
+            assert "restricted individuals" in update_dict["error_message"]
+            assert "audio" not in update_dict["error_message"]
 
             # MediaItemResponse automatically formats error_message for the frontend user
             from src.galleries.dto.gallery_response_dto import MediaItemResponse
