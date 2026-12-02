@@ -246,8 +246,8 @@ describe('FlowPromptBoxComponent', () => {
 
   describe('Resolution Support', () => {
     const nanoBanana2 = MODEL_CONFIGS.find(
-      m => m.value === 'gemini-3.1-flash-image',
-    )!;
+      m => m.value === 'gemini-nano-banana-2.1',
+    )!; // SPEC_MODEL_ID_V1: 'gemini-3.1-flash-image' is not in this fork's MODEL_CONFIGS (removed in 78883d28)
     const nanoBanana2Lite = MODEL_CONFIGS.find(
       m => m.value === 'gemini-3.1-flash-lite-image',
     )!;
@@ -583,8 +583,8 @@ describe('FlowPromptBoxComponent', () => {
 
   describe('Video to Image / Video Reference Support', () => {
     const nanoBanana2 = MODEL_CONFIGS.find(
-      m => m.value === 'gemini-3.1-flash-image',
-    )!;
+      m => m.value === 'gemini-nano-banana-2.1',
+    )!; // SPEC_MODEL_ID_V1: 'gemini-3.1-flash-image' is not in this fork's MODEL_CONFIGS (removed in 78883d28)
     const unsupportedModel = {
       value: 'unsupported-image-model',
       viewValue: 'Unsupported Image Model',
