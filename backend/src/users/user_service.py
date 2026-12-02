@@ -13,7 +13,8 @@
 # limitations under the License.
 
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 
 from src.audit.audit_repository import AuditEventRepository  # AUDIT_TRAIL_V1
 from src.audit.audit_service import record_audit
@@ -23,6 +24,10 @@ from src.users.dto.user_create_dto import UserCreateDto, UserUpdateRoleDto
 from src.users.dto.user_search_dto import UserSearchDto
 from src.users.repository.user_repository import UserRepository
 from src.users.user_model import UserModel, UserRoleEnum
+
+DISABLED_ACCOUNT_DETAIL = (
+    "Your account has been disabled. Please contact an administrator."
+)
 
 
 class UserService:
@@ -43,12 +48,20 @@ class UserService:
         picture: str | None,
     ) -> UserModel:
         """Retrieves a user by their email. If the user exists, it returns it.
+        If the user was soft-deleted, raises HTTP 403 Forbidden.
         If the user doesn't exist, it creates a new user document.
         """
-        # 1. Check if the user already exists in the database.
-        existing_user = await self.user_repo.get_by_email(email)
+        # 1. Check if the user already exists (including soft-deleted records).
+        existing_user = await self.user_repo.get_by_email(
+            email, include_deleted=True
+        )
 
         if existing_user:
+            if existing_user.deleted_at is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=DISABLED_ACCOUNT_DETAIL,
+                )
             return existing_user
 
         # 2. If the user does not exist, create a new User using UserCreateDto
@@ -66,8 +79,22 @@ class UserService:
         user_data = new_user_dto.model_dump()
         user_data["roles"] = [UserRoleEnum.USER]
 
-        # 3. Call the repository's create() method
-        return await self.user_repo.create(user_data)
+        # 3. Call the repository's create() method, handling concurrent races.
+        try:
+            return await self.user_repo.create(user_data)
+        except IntegrityError as exc:
+            await self.user_repo.db.rollback()
+            existing_user = await self.user_repo.get_by_email(
+                email, include_deleted=True
+            )
+            if existing_user:
+                if existing_user.deleted_at is not None:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=DISABLED_ACCOUNT_DETAIL,
+                    ) from exc
+                return existing_user
+            raise
 
     async def get_user_by_id(self, user_id: int) -> UserModel | None:
         """Finds a single user by their ID."""
@@ -103,7 +130,6 @@ class UserService:
         actor=None,
     ) -> UserModel | None:
         """Updates the role of a specific user with safeties."""
-        from fastapi import HTTPException
         from sqlalchemy import func, select
 
         from src.users.user_model import User
