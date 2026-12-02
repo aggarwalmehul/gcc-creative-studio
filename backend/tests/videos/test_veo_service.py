@@ -950,16 +950,19 @@ class TestBackgroundWorkers:
             mock_start_asset = MagicMock()
             mock_start_asset.gcs_uri = "gs://b/start.png"
             mock_start_asset.workspace_id = 1
+            mock_start_asset.deleted_at = None  # SOFT_DELETE_CHECK_V1: a MagicMock attribute is never None
             mock_start_asset.mime_type = "image/png"
 
             mock_end_asset = MagicMock()
             mock_end_asset.gcs_uri = "gs://b/end.png"
             mock_end_asset.workspace_id = 1
+            mock_end_asset.deleted_at = None  # SOFT_DELETE_CHECK_V1: a MagicMock attribute is never None
             mock_end_asset.mime_type = "image/png"
 
             mock_video_asset = MagicMock()
             mock_video_asset.gcs_uri = "gs://b/video.mp4"
             mock_video_asset.workspace_id = 1
+            mock_video_asset.deleted_at = None  # SOFT_DELETE_CHECK_V1: a MagicMock attribute is never None
             mock_video_asset.mime_type = "video/mp4"
 
             # Setup mock side effect
