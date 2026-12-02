@@ -883,7 +883,7 @@ class TestBackgroundWorkers:
             ]
 
     @patch("src.database.WorkerDatabase")
-    @patch("src.videos.veo_service.GenAIModelSetup.init")
+    @patch("src.videos.veo_service.GenAIModelSetup.init_regional")  # VEO_REGIONAL_CLIENT_V1: the worker calls init_regional()
     @patch("src.videos.veo_service.generate_thumbnail")
     def test_process_video_in_background_with_start_end_source_video_assets(
         self,
