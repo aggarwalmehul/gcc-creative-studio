@@ -970,7 +970,7 @@ export class WorkflowFormService {
     if (type === NodeTypes.IMAGE) {
       base.settings = {
         mode: 'generate_image',
-        model: 'gemini-3.1-flash-image',
+        model: 'gemini-nano-banana-2.1',
         aspect_ratio: '1:1',
         resolution: '1K',
         brand_guidelines: false,

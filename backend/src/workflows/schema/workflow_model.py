@@ -277,7 +277,7 @@ class ImageInputs(BaseModel):
 
 class ImageSettings(BaseModel):
     mode: str = "generate_image"
-    model: str | None = "gemini-3.1-flash-image"
+    model: str | None = "gemini-nano-banana-2.1"
     aspect_ratio: str | None = "1:1"
     brand_guidelines: bool = False
     resolution: Literal["1K", "2K", "4K"] = "1K"
@@ -353,7 +353,7 @@ def translate_legacy_step(raw_step: dict | Any) -> dict | Any:
 
         if step_type == "generate_image":
             new_settings.setdefault("mode", "generate_image")
-            new_settings.setdefault("model", "gemini-3.1-flash-image")
+            new_settings.setdefault("model", "gemini-nano-banana-2.1")
             new_settings.setdefault("aspect_ratio", "1:1")
         elif step_type == "edit_image":
             new_settings.setdefault("mode", "edit_image")

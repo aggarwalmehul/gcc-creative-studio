@@ -60,7 +60,7 @@ def test_image_step_default_creation():
     assert step.step_id == "step_image_1"
     assert step.inputs.prompt == "A beautiful sunset over mountains"
     assert step.settings.mode == "generate_image"
-    assert step.settings.model == "gemini-3.1-flash-image"
+    assert step.settings.model == "gemini-nano-banana-2.1"
 
 
 def test_image_step_edit_mode():

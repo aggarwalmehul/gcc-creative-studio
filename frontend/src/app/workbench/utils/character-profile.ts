@@ -196,7 +196,7 @@ export function buildHeadshotPrompt(
 
 /** Generation settings upstream uses for the creator headshot. */
 export const HEADSHOT_GENERATION = {
-  model: 'gemini-3.1-flash-image',
+  model: 'gemini-nano-banana-2.1',
   aspectRatio: '9:16',
   resolution: '1K' as const,
 };

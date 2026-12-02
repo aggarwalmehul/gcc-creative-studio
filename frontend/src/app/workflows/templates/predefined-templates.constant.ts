@@ -164,7 +164,7 @@ export const PREDEFINED_WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
         },
         settings: {
           mode: 'generate_image',
-          model: 'gemini-3.1-flash-image',
+          model: 'gemini-nano-banana-2.1',
           aspect_ratio: '1:1',
           brand_guidelines: false,
           resolution: '1K',
@@ -331,7 +331,7 @@ export const PREDEFINED_WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
         },
         settings: {
           mode: 'generate_image',
-          model: 'gemini-3.1-flash-image',
+          model: 'gemini-nano-banana-2.1',
           aspect_ratio: '1:1',
           brand_guidelines: false,
           resolution: '1K',

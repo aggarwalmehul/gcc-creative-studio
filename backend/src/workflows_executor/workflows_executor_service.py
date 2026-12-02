@@ -1512,7 +1512,7 @@ class WorkflowsExecutorService:
             image_id = await self._generate_image(
                 workspace_id=request.workspace_id,
                 prompt=request.inputs.prompt,
-                model=request.config.model or "gemini-3.1-flash-image",
+                model=request.config.model or "gemini-nano-banana-2.1",
                 aspect_ratio=aspect_ratio,
                 brand_guidelines=request.config.brand_guidelines,
                 resolution=request.config.resolution or "1K",
