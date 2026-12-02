@@ -53,36 +53,49 @@ from src.common.token_logger import log_billing_units  # FEATURE_PORT_BILLING_UN
 # search.service.ts displays error_message as-is). Never raises; falls back to a
 # generic message for anything unrecognized. The raw error is always still logged
 # in full (structured, via worker_logger json_fields) for debugging + rate tracking.
+def _api_message(error_text: str) -> str | None:
+    """CLASSIFY_QUOTE_STYLE_V1: Google's own message from an error string. Python prints a message that
+    contains an apostrophe inside DOUBLE quotes, which the old single-quote-only pattern missed; those
+    errors fell through to a generic 'adjust the duration or references' text."""
+    import re
+
+    m = re.search(
+        r"""['"]message['"]:\s*(?:'([^']{1,400})'|"([^"]{1,400})")""", error_text
+    )
+    if not m:
+        return None
+    return (m.group(1) or m.group(2) or "").strip() or None
+
+
 def _classify_generation_error(raw_error) -> tuple[str, str]:
     s = str(raw_error)
+    api_message = _api_message(s)
     if "'code': 3" in s or "usage guidelines" in s:
         return (
             "content_policy_image",
             "This request was declined because the input image doesn't meet "
             "content guidelines. Try a different image.",
         )
-    if "content_blocked" in s or "speech edits" in s:
+    if "speech edits" in s or ("content_blocked" in s and not api_message):
         return (
             "content_policy_audio",
             "This request was declined by content moderation. Try adjusting "
             "the prompt or audio.",
         )
+    if "content_blocked" in s:
+        # CLASSIFY_QUOTE_STYLE_V1: a refusal that comes with Google's own reason (for example prominent
+        # or restricted individuals) is shown as written.
+        return ("content_policy", f"The model rejected this request: {api_message}")
     if "RESOURCE_EXHAUSTED" in s or "'code': 8" in s:
         return (
             "capacity_throttled",
             "The service is temporarily busy. Please try again in a moment.",
         )
-    # OMNI_400_MESSAGE_PASSTHROUGH_V1: a 400 invalid_request means the request
-    # itself was rejected -- retrying won't help, so surface the model's own
-    # reason instead of a generic "try again".
+    # OMNI_400_MESSAGE_PASSTHROUGH_V1: a 400 invalid_request means the request itself was rejected --
+    # retrying won't help, so surface the model's own reason instead of a generic "try again".
     if "invalid_request" in s or "Error code: 400" in s:
-        import re
-        m = re.search(r"'message':\s*'([^']{1,300})'", s)
-        if m:
-            return (
-                "invalid_request",
-                f"The model rejected this request: {m.group(1)}",
-            )
+        if api_message:
+            return ("invalid_request", f"The model rejected this request: {api_message}")
         return (
             "invalid_request",
             "The model rejected this request's settings. Adjust the inputs "
