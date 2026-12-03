@@ -1,0 +1,51 @@
+<div class="p-6 text-white min-h-screen">
+  <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+    <h1 class="text-2xl font-bold">Audit Log</h1>
+    <label class="text-sm text-neutral-300">
+      Show
+      <select class="ml-2 bg-neutral-800 text-white rounded p-1" [ngModel]="targetType" (ngModelChange)="setFilter($event)">
+        <option value="">All</option>
+        <option value="user">Users</option>
+        <option value="workspace">Workspaces</option>
+      </select>
+    </label>
+  </div>
+  <div *ngIf="isLoading" class="py-8 text-neutral-400">Loading…</div>
+  <div *ngIf="error" class="py-4 text-red-400" role="alert">{{ error }}</div>
+  <div *ngIf="!isLoading && !error && events.length === 0" class="py-8 text-neutral-400">No audit events.</div>
+  <div *ngIf="!isLoading && events.length > 0" class="overflow-x-auto rounded-lg border border-neutral-800">
+    <table mat-table [dataSource]="events" class="min-w-full bg-neutral-950">
+      <ng-container matColumnDef="time">
+        <th mat-header-cell *matHeaderCellDef class="px-4 py-3 text-left text-xs text-neutral-400 uppercase">Time (UTC)</th>
+        <td mat-cell *matCellDef="let e" class="px-4 py-3 text-sm text-neutral-300 whitespace-nowrap">{{ e.created_at | date: 'yyyy-MM-dd HH:mm:ss' : 'UTC' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="actor">
+        <th mat-header-cell *matHeaderCellDef class="px-4 py-3 text-left text-xs text-neutral-400 uppercase">Actor</th>
+        <td mat-cell *matCellDef="let e" class="px-4 py-3 text-sm text-neutral-300">{{ actor(e) }}</td>
+      </ng-container>
+      <ng-container matColumnDef="action">
+        <th mat-header-cell *matHeaderCellDef class="px-4 py-3 text-left text-xs text-neutral-400 uppercase">Action</th>
+        <td mat-cell *matCellDef="let e" class="px-4 py-3 text-sm text-neutral-300">{{ e.action }}</td>
+      </ng-container>
+      <ng-container matColumnDef="target">
+        <th mat-header-cell *matHeaderCellDef class="px-4 py-3 text-left text-xs text-neutral-400 uppercase">Target</th>
+        <td mat-cell *matCellDef="let e" class="px-4 py-3 text-sm text-neutral-300">{{ e.target_type }} {{ e.target_id ?? '' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="workspace">
+        <th mat-header-cell *matHeaderCellDef class="px-4 py-3 text-left text-xs text-neutral-400 uppercase">Workspace</th>
+        <td mat-cell *matCellDef="let e" class="px-4 py-3 text-sm text-neutral-300">{{ e.workspace_id ?? '—' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="change">
+        <th mat-header-cell *matHeaderCellDef class="px-4 py-3 text-left text-xs text-neutral-400 uppercase">Change</th>
+        <td mat-cell *matCellDef="let e" class="px-4 py-3 text-xs text-neutral-300 break-all">{{ change(e) }}</td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+    </table>
+  </div>
+  <div class="flex flex-wrap gap-2 mt-4 items-center">
+    <button type="button" mat-stroked-button (click)="prev()" [disabled]="offset === 0 || isLoading">Previous</button>
+    <button type="button" mat-stroked-button (click)="next()" [disabled]="events.length < limit || isLoading">Next</button>
+    <span *ngIf="events.length > 0" class="text-sm text-neutral-400">Rows {{ offset + 1 }}–{{ offset + events.length }}</span>
+  </div>
+</div>

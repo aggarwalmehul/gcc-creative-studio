@@ -24,6 +24,7 @@ import {MediaGalleryManagementComponent} from './media-gallery-management/media-
 import {TagsManagementComponent} from './tags-management/tags-management.component';
 import {AdminHomeComponent} from './admin-home/admin-home.component';
 import {TokenUsageManagementComponent} from './token-usage-management/token-usage.component';
+import {AuditLogComponent} from './audit-log/audit-log.component'; // AUDIT_VIEWER_V1
 
 const routes: Routes = [
   {
@@ -38,6 +39,7 @@ const routes: Routes = [
       {path: 'media-gallery', component: MediaGalleryManagementComponent},
       {path: 'tags', component: TagsManagementComponent},
       {path: 'token-usage', component: TokenUsageManagementComponent},
+      {path: 'audit-log', component: AuditLogComponent},
     ],
   },
 ];

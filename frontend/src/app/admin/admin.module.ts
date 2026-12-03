@@ -59,6 +59,7 @@ import {MediaGalleryManagementComponent} from './media-gallery-management/media-
 import {TagsManagementComponent} from './tags-management/tags-management.component';
 import {AdminHomeComponent} from './admin-home/admin-home.component';
 import {TokenUsageManagementComponent} from './token-usage-management/token-usage.component';
+import {AuditLogComponent} from './audit-log/audit-log.component'; // AUDIT_VIEWER_V1
 
 @NgModule({
   declarations: [
@@ -74,6 +75,7 @@ import {TokenUsageManagementComponent} from './token-usage-management/token-usag
     TagsManagementComponent,
     AdminHomeComponent,
     TokenUsageManagementComponent,
+    AuditLogComponent,
   ],
   imports: [
     CommonModule,
