@@ -610,7 +610,12 @@ export class VideoComponent implements OnInit, AfterViewInit {
       const currentModelConfig = MODEL_CONFIGS.find(
         m => m.value === this.searchRequest.generationModel,
       );
-      if (!currentModelConfig?.capabilities?.supportsVideoExtension) {
+      if (
+        // EXTEND_MODE_CAPABILITY_V1: upstream signals extension support by listing 'Extend Video' in supportedModes;
+        // no model sets the old supportsVideoExtension flag any more.
+        !currentModelConfig?.capabilities?.supportedModes?.includes('Extend Video') &&
+        !currentModelConfig?.capabilities?.supportsVideoExtension
+      ) {
         // OMNI_FALLBACK_EXISTING_MODEL_V1: 'gemini-omni-flash-preview' is no
         // longer in MODEL_CONFIGS, so this lookup never matched.
         const omniModel =
