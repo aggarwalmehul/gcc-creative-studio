@@ -735,6 +735,7 @@ def _process_audio_in_background(
                                     ]
                                     lyria_retry_inputs.extend(lyria_reference_images)
 
+                            lyria3_holder = {"blocked": False, "retry_prompt": None}  # LYRIA3_BLOCKED_MSG_V1
                             async def generate_music_v3(
                                 index: int,
                             ) -> str | None:
@@ -769,6 +770,7 @@ def _process_audio_in_background(
                                             input=lyria_retry_inputs,
                                             stream=False,
                                         )
+                                        lyria3_holder["retry_prompt"] = lyria_retry_inputs[0]["text"]
 
                                     # TOKEN_LOGGING_AUDIT_FIX_V1: Lyria 3
                                     # Pro/Clip generation was never logging
@@ -810,6 +812,8 @@ def _process_audio_in_background(
                                     worker_logger.error(
                                         f"Lyria 3 Pro generation error: {e}",
                                     )
+                                    if "content_blocked" in str(e):
+                                        lyria3_holder["blocked"] = True
                                     return None
 
                             # Lyria 3 Pro returns exactly one clip per API
@@ -822,6 +826,9 @@ def _process_audio_in_background(
                             ]
                             results = await asyncio.gather(*tasks)
                             permanent_gcs_uris = [u for u in results if u]
+                            output_mime_type = MimeTypeEnum.AUDIO_MPEG  # LYRIA3_MP3_MIME_V1: Lyria 3 files are stored as .mp3
+                            if lyria3_holder["retry_prompt"]:
+                                effective_prompt = lyria3_holder["retry_prompt"]
 
                         else:
                             raise ValueError(
@@ -830,7 +837,7 @@ def _process_audio_in_background(
 
                         if not permanent_gcs_uris:
                             raise ValueError(
-                                "Failed to generate any audio samples."
+                                (LYRIA_3_CONTENT_BLOCKED_MESSAGE if (locals().get("lyria3_holder") or {}).get("blocked") else "Failed to generate any audio samples.")
                             )
 
                         generation_time = time.monotonic() - start_time
