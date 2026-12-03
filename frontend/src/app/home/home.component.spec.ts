@@ -172,7 +172,7 @@ describe('HomeComponent', () => {
     const testState = {
       ...initialState,
       prompt: 'a cat',
-      model: 'gemini-3.1-flash-image',
+      model: 'gemini-nano-banana-2.1',
     };
     (
       Object.getOwnPropertyDescriptor(mockImageStateService, 'state$')
@@ -183,7 +183,7 @@ describe('HomeComponent', () => {
 
     expect(component.searchRequest.prompt).toBe('a cat');
     expect(component.searchRequest.generationModel).toBe(
-      'gemini-3.1-flash-image',
+      'gemini-nano-banana-2.1',
     );
   });
 
@@ -191,7 +191,7 @@ describe('HomeComponent', () => {
     it('should apply remixState', () => {
       const remixState = {
         prompt: 'remix prompt',
-        generationModel: 'gemini-3.1-flash-image',
+        generationModel: 'gemini-nano-banana-2.1',
         aspectRatio: '16:9',
         negativePrompt: 'blurry',
         sourceAssetIds: [123],
@@ -205,7 +205,7 @@ describe('HomeComponent', () => {
 
       expect(component.searchRequest.prompt).toBe('remix prompt');
       expect(component.searchRequest.generationModel).toBe(
-        'gemini-3.1-flash-image',
+        'gemini-nano-banana-2.1',
       );
       expect(component.currentMode).toBe('Ingredients to Image');
       expect(component.referenceImages.length).toBe(1);
@@ -215,7 +215,7 @@ describe('HomeComponent', () => {
     it('should apply templateParams', () => {
       const templateParams = {
         prompt: 'template prompt',
-        model: 'gemini-3.1-flash-image',
+        model: 'gemini-nano-banana-2.1',
         aspectRatio: '9:16' as const,
       };
       mockRouter.getCurrentNavigation.and.returnValue({
@@ -227,7 +227,7 @@ describe('HomeComponent', () => {
 
       expect(component.searchRequest.prompt).toBe('template prompt');
       expect(component.searchRequest.generationModel).toBe(
-        'gemini-3.1-flash-image',
+        'gemini-nano-banana-2.1',
       );
       expect(component.searchRequest.aspectRatio).toBe('9:16');
     });
@@ -235,11 +235,11 @@ describe('HomeComponent', () => {
 
   it('should update searchRequest and save state when selecting a model', () => {
     const model = MODEL_CONFIGS.find(
-      m => m.value === 'gemini-3.1-flash-image',
+      m => m.value === 'gemini-nano-banana-2.1',
     )!;
     component.selectModel(model);
     expect(component.searchRequest.generationModel).toBe(
-      'gemini-3.1-flash-image',
+      'gemini-nano-banana-2.1',
     );
     expect(mockImageStateService.updateState).toHaveBeenCalled();
   });

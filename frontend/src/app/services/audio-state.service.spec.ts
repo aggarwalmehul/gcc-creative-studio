@@ -69,9 +69,9 @@ describe('AudioStateService', () => {
     expect(state.sampleCount).toBe(2);
   });
 
-  it('should default lyriaModel to Lyria 3 Clip', () => {
+  it('should default lyriaModel to Lyria 2 (the dropdown is Lyria 2 only; LYRIA_PICKER_MERGE_V1)', () => {
     expect(service.getState().lyriaModel).toBe(DEFAULT_LYRIA_MODEL);
-    expect(DEFAULT_LYRIA_MODEL).toBe('lyria-3-clip-preview');
+    expect(DEFAULT_LYRIA_MODEL).toBe('lyria-002');
   });
 
   it('should keep a valid persisted lyriaModel', () => {

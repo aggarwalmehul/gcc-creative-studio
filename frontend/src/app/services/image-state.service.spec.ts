@@ -47,7 +47,7 @@ describe('ImageStateService', () => {
     const state = service.getState();
     expect(state.prompt).toBe('');
     expect(state.aspectRatio).toBe('1:1');
-    expect(state.model).toBe('gemini-3.1-flash-lite-image');
+    expect(state.model).toBe('gemini-nano-banana-2.1');
     expect(state.numberOfMedia).toBe(1);
   });
 
@@ -55,7 +55,7 @@ describe('ImageStateService', () => {
     const savedState: Partial<ImageState> = {
       prompt: 'a futuristic city',
       aspectRatio: '16:9',
-      model: 'gemini-3.1-flash-image',
+      model: 'gemini-3.1-flash-lite-image',
     };
     localStorage.setItem('image_state', JSON.stringify(savedState));
 
@@ -63,7 +63,7 @@ describe('ImageStateService', () => {
     const state = service.getState();
     expect(state.prompt).toBe('a futuristic city');
     expect(state.aspectRatio).toBe('16:9');
-    expect(state.model).toBe('gemini-3.1-flash-image');
+    expect(state.model).toBe('gemini-3.1-flash-lite-image');
   });
 
   it('should update state and save to localStorage when updateState is called', () => {
