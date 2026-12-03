@@ -175,8 +175,8 @@ describe('LoginComponent', () => {
         (environment as any).isLocal = false;
       });
 
-      it('should call signInForGoogleIdentityPlatform and navigate on success', fakeAsync(() => {
-        authService.signInForGoogleIdentityPlatform.and.returnValue(
+      it('should call signInWithGoogleFirebase and navigate on success', fakeAsync(() => {
+        authService.signInWithGoogleFirebase.and.returnValue(
           of('test-token'),
         );
         spyOn(router, 'navigate');
@@ -184,17 +184,17 @@ describe('LoginComponent', () => {
         component.loginWithGoogle();
         tick();
 
-        expect(authService.signInForGoogleIdentityPlatform).toHaveBeenCalled();
+        expect(authService.signInWithGoogleFirebase).toHaveBeenCalled();
         expect(component.loader).toBeFalse();
         expect(router.navigate).toHaveBeenCalledWith(['/']);
       }));
 
-      it('should handle error from signInForGoogleIdentityPlatform', fakeAsync(() => {
+      it('should handle error from signInWithGoogleFirebase', fakeAsync(() => {
         consoleErrorSpy.and.stub();
         const error = new Error(
           'An unexpected error occurred during sign-in. Please try again.',
         );
-        authService.signInForGoogleIdentityPlatform.and.returnValue(
+        authService.signInWithGoogleFirebase.and.returnValue(
           throwError(() => error),
         );
         spyOn(component, 'handleLoginError' as any);
@@ -206,10 +206,10 @@ describe('LoginComponent', () => {
         expect((component as any).handleLoginError).toHaveBeenCalledWith(error);
       }));
 
-      it('should handle string error from signInForGoogleIdentityPlatform', fakeAsync(() => {
+      it('should handle string error from signInWithGoogleFirebase', fakeAsync(() => {
         consoleErrorSpy.and.stub();
         const error = 'An unexpected error occurred';
-        authService.signInForGoogleIdentityPlatform.and.returnValue(
+        authService.signInWithGoogleFirebase.and.returnValue(
           throwError(() => error),
         );
         spyOn(component, 'handleLoginError' as any);

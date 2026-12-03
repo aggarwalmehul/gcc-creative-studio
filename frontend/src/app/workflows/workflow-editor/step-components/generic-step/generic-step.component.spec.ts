@@ -163,7 +163,7 @@ describe('GenericStepComponent - Image Node Dynamic Mode Selection', () => {
       }),
       settings: fb.group({
         mode: ['generate_image'],
-        model: ['gemini-3.1-flash-image'],
+        model: ['gemini-nano-banana-2.1'],
         aspect_ratio: ['1:1'],
         resolution: ['1K'],
         brand_guidelines: [false],
@@ -319,7 +319,7 @@ describe('GenericStepComponent - Image Node Dynamic Mode Selection', () => {
         input_images: [[1]],
       }),
       settings: fb.group({
-        model: ['gemini-3.1-flash-image'],
+        model: ['gemini-nano-banana-2.1'],
       }),
       outputs: fb.group({}),
     });
@@ -1678,7 +1678,7 @@ describe('GenericStepComponent - Image Node Dynamic Mode Selection', () => {
     });
 
     it('should update resolution options based on model capabilities and reset if invalid', () => {
-      // Default model is gemini-3.1-flash-image which supports 1K, 2K, 4K
+      // Default model is gemini-nano-banana-2.1 which supports 1K, 2K, 4K
       const resolutionSetting = component.localConfig.settings.find(
         s => s.name === 'resolution',
       );
