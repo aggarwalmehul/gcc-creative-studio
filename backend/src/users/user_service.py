@@ -15,6 +15,9 @@
 
 from fastapi import Depends
 
+from src.audit.audit_repository import AuditEventRepository  # AUDIT_TRAIL_V1
+from src.audit.audit_service import record_audit
+
 from src.common.dto.pagination_response_dto import PaginationResponseDto
 from src.users.dto.user_create_dto import UserCreateDto, UserUpdateRoleDto
 from src.users.dto.user_search_dto import UserSearchDto
@@ -25,8 +28,13 @@ from src.users.user_model import UserModel, UserRoleEnum
 class UserService:
     """Handles the business logic for user management."""
 
-    def __init__(self, user_repo: UserRepository = Depends()):
+    def __init__(
+        self,
+        user_repo: UserRepository = Depends(),
+        audit_repo: AuditEventRepository = Depends(),
+    ):
         self.user_repo = user_repo
+        self.audit_repo = audit_repo
 
     async def create_user_if_not_exists(
         self,
@@ -76,16 +84,23 @@ class UserService:
         self, user_id: int, deleted_by: int | None = None
     ) -> bool:
         """Soft deletes a user."""
-        return await self.user_repo.soft_delete(user_id, deleted_by=deleted_by)
+        ok = await self.user_repo.soft_delete(user_id, deleted_by=deleted_by)
+        if ok:
+            await record_audit(self.audit_repo, action="user.deleted", target_type="user", target_id=user_id, actor_id=deleted_by)
+        return ok
 
-    async def restore_user(self, user_id: int) -> bool:
+    async def restore_user(self, user_id: int, actor=None) -> bool:
         """Restores a soft-deleted user."""
-        return await self.user_repo.restore(user_id)
+        ok = await self.user_repo.restore(user_id)
+        if ok:
+            await record_audit(self.audit_repo, action="user.restored", target_type="user", target_id=user_id, actor=actor)
+        return ok
 
     async def update_user_role(
         self,
         user_id: int,
         role_data: UserUpdateRoleDto,
+        actor=None,
     ) -> UserModel | None:
         """Updates the role of a specific user with safeties."""
         from fastapi import HTTPException
@@ -115,4 +130,10 @@ class UserService:
                 )
 
         roles_as_strings = [role.value for role in role_data.roles]
-        return await self.user_repo.update(user_id, {"roles": roles_as_strings})
+        updated = await self.user_repo.update(user_id, {"roles": roles_as_strings})
+        if updated:
+            await record_audit(
+                self.audit_repo, action="user.role_changed", target_type="user", target_id=user_id, actor=actor,
+                old={"roles": [getattr(r, "value", r) for r in existing_user.roles]}, new={"roles": roles_as_strings},
+            )
+        return updated

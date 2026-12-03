@@ -15,6 +15,9 @@
 
 from fastapi import Depends, HTTPException, status
 
+from src.audit.audit_repository import AuditEventRepository  # AUDIT_TRAIL_V1
+from src.audit.audit_service import record_audit
+
 from src.common.email_service import EmailService
 from src.users.repository.user_repository import UserRepository
 from src.users.user_model import UserModel, UserRoleEnum
@@ -36,10 +39,12 @@ class WorkspaceService:
         workspace_repo: WorkspaceRepository = Depends(),
         user_repo: UserRepository = Depends(),
         email_service: EmailService = Depends(),
+        audit_repo: AuditEventRepository = Depends(),
     ):
         self.workspace_repo = workspace_repo
         self.user_repo = user_repo
         self.email_service = email_service
+        self.audit_repo = audit_repo
 
     async def create_workspace(
         self,
@@ -59,10 +64,15 @@ class WorkspaceService:
             name=create_dto.name,
             owner_id=user.id,
         )
-        return await self.workspace_repo.create(
+        created = await self.workspace_repo.create(
             new_workspace,
             initial_members=[owner_as_member],
         )
+        await record_audit(
+            self.audit_repo, action="workspace.created", target_type="workspace", target_id=created.id,
+            workspace_id=created.id, actor=user, new={"name": create_dto.name},
+        )
+        return created
 
     async def invite_user_to_workspace(
         self,
@@ -107,6 +117,13 @@ class WorkspaceService:
             new_member,
             invited_user.id,
         )
+
+        if updated_workspace:  # AUDIT_TRAIL_V1
+            await record_audit(
+                self.audit_repo, action="workspace.member_added", target_type="user", target_id=invited_user.id,
+                workspace_id=workspace_id, actor=current_user,
+                new={"email": invited_user.email, "role": getattr(invite_dto.role, "value", str(invite_dto.role))},
+            )
 
         # 4. Send an invitation email to the user.
         if updated_workspace:

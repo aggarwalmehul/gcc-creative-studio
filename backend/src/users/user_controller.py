@@ -92,12 +92,13 @@ async def get_user_by_id(user_id: int, user_service: UserService = Depends()):
 async def update_user_role(
     user_id: int,
     role_data: UserUpdateRoleDto,
+    current_user: UserModel = Depends(get_current_user),
     user_service: UserService = Depends(),
 ):
     """Updates the role of a specific user (e.g., promote to 'admin' or 'creator').
     This functionality is restricted to administrators.
     """
-    updated_user = await user_service.update_user_role(user_id, role_data)
+    updated_user = await user_service.update_user_role(user_id, role_data, actor=current_user)
     if not updated_user:
         raise HTTPException(status_code=404, detail="User not found")
     return updated_user
@@ -135,11 +136,15 @@ async def delete_user(
     summary="Restore a User (Admin Only)",
     dependencies=[admin_only],
 )
-async def restore_user(user_id: int, user_service: UserService = Depends()):
+async def restore_user(
+    user_id: int,
+    current_user: UserModel = Depends(get_current_user),
+    user_service: UserService = Depends(),
+):
     """Restores a soft-deleted user.
     This functionality is restricted to administrators.
     """
-    success = await user_service.restore_user(user_id)
+    success = await user_service.restore_user(user_id, actor=current_user)
     if not success:
         raise HTTPException(status_code=404, detail="User not found")
     return {"message": "User restored successfully"}

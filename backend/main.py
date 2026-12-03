@@ -51,6 +51,7 @@ from src.source_assets.source_asset_controller import (
 )
 from src.tags.tags_controller import router as tags_router
 from src.users.user_controller import router as user_router
+from src.audit.audit_controller import router as audit_router  # AUDIT_TRAIL_V1
 from src.videos.veo_controller import router as video_router
 from src.videos.thumbnail_worker_controller import (
     router as thumbnail_worker_router,
@@ -224,6 +225,7 @@ app.include_router(thumbnail_worker_router)  # FEATURE_PORT_CLOUD_TASKS_THUMBNAI
 app.include_router(gallery_router)
 app.include_router(gemini_router)
 app.include_router(user_router)
+app.include_router(audit_router)
 app.include_router(generation_options_router)
 app.include_router(media_template_router)
 app.include_router(source_asset_router)

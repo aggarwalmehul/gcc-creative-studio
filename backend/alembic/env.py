@@ -37,6 +37,7 @@ from src.workspaces.schema.workspace_model import (
     WorkspaceMemberAssociation,
 )
 from src.users.user_model import User
+from src.audit.audit_model import AuditEvent  # AUDIT_TRAIL_V1
 from src.source_assets.schema.source_asset_model import SourceAsset
 from src.media_templates.schema.media_template_model import MediaTemplate
 from src.common.schema.unified_gallery_view import UnifiedGalleryView
