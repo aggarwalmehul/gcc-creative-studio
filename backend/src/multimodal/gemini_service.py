@@ -238,6 +238,67 @@ class GeminiService:
                 attributes.append(f"- {formatted_key}: {formatted_value}")
         return "\n".join(filter(None, attributes))
 
+    @staticmethod
+    def _is_gemini_i2i(dto: CreateImagenDto | CreateVeoDto) -> bool:
+        return bool(
+            isinstance(dto, CreateImagenDto)
+            and dto.generation_model.is_gemini_image_model
+            and (dto.source_asset_ids or dto.source_media_items)
+        )
+
+    async def apply_brand_guidelines_to_dto(
+        self,
+        dto: CreateImagenDto | CreateVeoDto,
+        *,
+        for_rewrite: bool = False,
+    ) -> str:
+        """Returns prompt prefixed with workspace brand guidelines when active."""
+        guideline_workspace_id = (
+            getattr(dto, "context_workspace_id", None)
+            if isinstance(dto, (CreateImagenDto, CreateVeoDto))
+            and getattr(dto, "context_workspace_id", None)
+            else dto.workspace_id
+        )
+        if (
+            dto.use_brand_guidelines
+            and guideline_workspace_id
+            and not self._is_gemini_i2i(dto)
+        ):
+            search_dto = BrandGuidelineSearchDto(
+                workspace_id=guideline_workspace_id, limit=1
+            )
+            guideline_response = await self.brand_guideline_repo.query(
+                search_dto,
+                workspace_id=guideline_workspace_id,
+            )
+
+            if guideline_response and guideline_response.data:
+                guideline = guideline_response.data[0]
+                visual = (guideline.visual_style_summary or "").strip()
+                tone = (guideline.tone_of_voice_summary or "").strip()
+                if not visual and not tone:
+                    return dto.prompt
+                header = (
+                    "Based on the following brand guidelines, "
+                    "enhance the user's prompt."
+                    if for_rewrite
+                    else "Follow these brand guidelines when generating:"
+                )
+                prefix_parts = [header]
+                if visual:
+                    prefix_parts.append(f"**Visual Style:** {visual}")
+                if tone:
+                    prefix_parts.append(f"**Tone of Voice:** {tone}")
+                prefix_parts.append("\n---")
+                brand_guideline_prefix = "\n".join(prefix_parts) + "\n\n"
+                return brand_guideline_prefix + dto.prompt
+            else:
+                logger.info(
+                    "No brand guidelines found for workspace '%s'.",
+                    guideline_workspace_id,
+                )
+        return dto.prompt
+
     async def enhance_prompt_from_dto(
         self,
         dto: CreateImagenDto | CreateVeoDto,
@@ -386,39 +447,8 @@ class GeminiService:
             )
             return dto.prompt
 
-        # --- Prepend Brand Guidelines if available ---
-        if dto.use_brand_guidelines and dto.workspace_id and not is_gemini_i2i and not is_frames_to_video:
-            search_dto = BrandGuidelineSearchDto(
-                workspace_id=dto.workspace_id, limit=1
-            )
-            guideline_response = await self.brand_guideline_repo.query(
-                search_dto,
-                workspace_id=dto.workspace_id,
-            )
-
-            if guideline_response and guideline_response.data:
-                guideline = guideline_response.data[0]
-                # Construct a prefix to guide the prompt rewriter.
-                prefix_parts = [
-                    "Based on the following brand guidelines, "
-                    "enhance the user's prompt.",
-                ]
-                if guideline.visual_style_summary:
-                    prefix_parts.append(
-                        f"**Visual Style:** {guideline.visual_style_summary}",
-                    )
-                if guideline.tone_of_voice_summary:
-                    prefix_parts.append(
-                        f"**Tone of Voice:** {guideline.tone_of_voice_summary}",
-                    )
-                prefix_parts.append("\n---")
-                brand_guideline_prefix = "\n".join(prefix_parts) + "\n\n"
-                dto.prompt = brand_guideline_prefix + dto.prompt
-            else:
-                logger.info(
-                    "No brand guidelines found for workspace '%s'.",
-                    dto.workspace_id,
-                )
+        # --- Prepend Brand Guidelines if available --- PORT_346_V1: one helper, also used when Enhance Prompt is off
+        dto.prompt = await self.apply_brand_guidelines_to_dto(dto, for_rewrite=True)
 
         prompt_template = (
             REWRITE_IMAGE_JSON_PROMPT_TEMPLATE

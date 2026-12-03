@@ -2592,3 +2592,63 @@ def test_process_image_in_background_sync_video_ref_media_item_youtube_resolved(
                 reference_parts[0].file_data.file_uri
                 == "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
             )
+
+
+
+
+def test_process_image_in_background_skips_brand_guidelines_for_gemini_i2i(
+    sample_user,
+):
+    dto = CreateImagenDto(
+        workspace_id=10,
+        prompt="Edit shirt",
+        use_brand_guidelines=True,
+        enhance_prompt=False,
+        metadata_generation_model=None,
+        source_asset_ids=[1],
+    )
+    db_cls = MagicMock()
+    db_cls.return_value.__aenter__.return_value = MagicMock(
+        return_value=AsyncMock()
+    )
+    brand_repo, media_repo = AsyncMock(), AsyncMock()
+    sa_item = MagicMock(
+        asset_type=None,
+        external_url=None,
+        gcs_uri="gs://b/s.png",
+        mime_type=MimeTypeEnum.IMAGE_PNG,
+    )
+    res = MagicMock()
+    res.image.gcs_uri = "gs://b/o.png"
+    res.image.mime_type = MimeTypeEnum.IMAGE_PNG
+    gen = MagicMock(return_value=(res, None))
+    bg_path = "src.brand_guidelines.repository.brand_guideline_repository.BrandGuidelineRepository"
+    with (
+        patch.multiple(
+            "src.images.imagen_service",
+            WorkerDatabase=db_cls,
+            GenAIModelSetup=MagicMock(),
+            MediaRepository=MagicMock(return_value=media_repo),
+            SourceAssetRepository=MagicMock(
+                return_value=AsyncMock(
+                    get_by_id=AsyncMock(return_value=sa_item)
+                )
+            ),
+            UserRepository=MagicMock(),
+            GcsService=MagicMock(return_value=MagicMock(bucket_name="b")),
+            IamSignerCredentials=MagicMock(),
+            generate_image_thumbnail_from_gcs=MagicMock(
+                return_value="gs://b/t.png"
+            ),
+            gemini_generate_image=gen,
+        ),
+        patch("src.multimodal.gemini_service.GeminiModelSetup.init"),
+        patch(bg_path, return_value=brand_repo),
+    ):
+        _process_image_in_background(
+            media_item_id=127, request_dto=dto, current_user=sample_user
+        )
+    assert db_cls.called
+    brand_repo.query.assert_not_called()
+    assert gen.call_args.kwargs["prompt"] == "Edit shirt"
+    assert media_repo.update.call_args.args[1]["prompt"] == "Edit shirt"
