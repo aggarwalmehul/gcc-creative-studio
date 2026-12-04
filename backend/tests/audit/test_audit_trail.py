@@ -80,7 +80,7 @@ async def test_workspace_create_and_invite_are_recorded():
     await svc.create_workspace(owner, dto)
     kw = audit.add.await_args.kwargs
     assert kw["action"] == "workspace.created" and kw["workspace_id"] == 11 and kw["actor_user_id"] == 1
-    role = list(ws.WorkspaceRoleEnum)[-1]
+    role = next(r for r in ws.WorkspaceRoleEnum if getattr(r, "value", str(r)).lower() != "owner")
     invite = MagicMock(email="member@example.com", role=role)
     await svc.invite_user_to_workspace(9, invite, owner)
     kw = audit.add.await_args.kwargs

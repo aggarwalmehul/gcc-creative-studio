@@ -205,7 +205,7 @@ async def _verify_oidc_token(token: str) -> dict[str, Any]:
 
 async def _verify_identity_token(token: str) -> dict[str, Any]:
     """Verifies an ID token using Firebase (local fallback) or Google OIDC."""
-    if True:  # AUTH_MERGE_SYNC_V1: the frontend signs in with Firebase in every environment
+    if config_service.ENVIRONMENT == "local" or os.getenv("AUTH_FIREBASE_ALL_ENVS", "").lower() == "true":  # AUTH_MERGE_SYNC_V1: set AUTH_FIREBASE_ALL_ENVS=true on cstudio-be (frontend signs in with Firebase)
         try:
             logger.info("Verifying token using Firebase Admin SDK...")
             return await asyncio.to_thread(auth.verify_id_token, token)

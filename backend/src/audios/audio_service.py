@@ -1712,6 +1712,7 @@ class AudioService:
         user: UserModel,
         executor: ThreadPoolExecutor,
     ) -> MediaItemResponse:
+        is_lyria_3_pro = request_dto.model in getattr(AudioService, "MUSIC_MODELS_V3", set())  # MERGE_V261203_V1
         is_music = request_dto.model in self.MUSIC_MODELS
         ref_media_ids = [
             item.media_item_id

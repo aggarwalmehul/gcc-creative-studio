@@ -9,6 +9,11 @@ from firebase_admin import auth
 from src.auth import auth_guard
 
 
+@pytest.fixture(autouse=True)
+def _firebase_all_envs(monkeypatch):
+    monkeypatch.setenv("AUTH_FIREBASE_ALL_ENVS", "true")  # MERGE_V261203_V1
+
+
 def _call(exc):
     request = MagicMock()
     request.headers = {}

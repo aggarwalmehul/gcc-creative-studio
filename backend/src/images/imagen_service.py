@@ -268,7 +268,6 @@ def _process_vto_in_background(
                                 parent_item = await get_active_media_item(
                                     media_repo,
                                     media_item_link.media_item_id,
-                                    request_dto.workspace_id,
                                 )
                                 if (
                                     not parent_item
