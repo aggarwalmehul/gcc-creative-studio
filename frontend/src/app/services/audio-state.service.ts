@@ -38,7 +38,7 @@ export interface AudioState {
 }
 
 export const DEFAULT_LYRIA_MODEL = 'lyria-3-clip-preview';
-export const DEFAULT_TTS_MODEL = 'gemini-2.5-flash-tts';
+export const DEFAULT_TTS_MODEL = 'gemini-3.8-flash-tts';  // TTS_3_8_DEFAULT_V2
 
 @Injectable({
   providedIn: 'root',
