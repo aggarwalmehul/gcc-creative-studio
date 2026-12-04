@@ -195,7 +195,7 @@ class TestImagenServiceMethods:
     @pytest.mark.anyio
     async def test_upscale_image_gemini_success(self, imagen_service):
         request_dto = UpscaleImagenDto(
-            user_image="gs://bucket/input.png",
+            user_image="gs://test-bucket/input.png",
             upscale_factor="x4",
             generation_model=GenerationModelEnum.GEMINI_3_1_FLASH_IMAGE,
         )
@@ -209,13 +209,13 @@ class TestImagenServiceMethods:
             ),
         ):
             mock_gen_img = MagicMock()
-            mock_gen_img.image.gcs_uri = "gs://bucket/upscaled.png"
+            mock_gen_img.image.gcs_uri = "gs://test-bucket/upscaled.png"
             mock_gemini_gen.return_value = (mock_gen_img, None)
 
             result = await imagen_service.upscale_image(request_dto)
 
             assert result is not None
-            assert result.image.gcs_uri == "gs://bucket/upscaled.png"
+            assert result.image.gcs_uri == "gs://test-bucket/upscaled.png"
             # Verify prompt contains default preservation
             called_prompt = mock_gemini_gen.call_args.kwargs["prompt"]
             assert "Faithfully preserve the exact composition" in called_prompt
@@ -225,7 +225,7 @@ class TestImagenServiceMethods:
         self, imagen_service
     ):
         request_dto = UpscaleImagenDto(
-            user_image="gs://bucket/input.png",
+            user_image="gs://test-bucket/input.png",
             upscale_factor="x2",
             enhance_input_image=True,
             image_preservation_factor=0.9,
@@ -241,7 +241,7 @@ class TestImagenServiceMethods:
             ),
         ):
             mock_gen_img = MagicMock()
-            mock_gen_img.image.gcs_uri = "gs://bucket/upscaled.png"
+            mock_gen_img.image.gcs_uri = "gs://test-bucket/upscaled.png"
             mock_gemini_gen.return_value = (mock_gen_img, None)
 
             result = await imagen_service.upscale_image(request_dto)
@@ -258,7 +258,7 @@ class TestImagenServiceMethods:
     ):
         # Test balanced preservation
         request_dto_balanced = UpscaleImagenDto(
-            user_image="gs://bucket/input.png",
+            user_image="gs://test-bucket/input.png",
             upscale_factor="x2",
             image_preservation_factor=0.5,
             generation_model=GenerationModelEnum.GEMINI_3_1_FLASH_IMAGE,
@@ -272,7 +272,7 @@ class TestImagenServiceMethods:
             ),
         ):
             mock_gen_img = MagicMock()
-            mock_gen_img.image.gcs_uri = "gs://bucket/upscaled.png"
+            mock_gen_img.image.gcs_uri = "gs://test-bucket/upscaled.png"
             mock_gemini_gen.return_value = (mock_gen_img, None)
 
             await imagen_service.upscale_image(request_dto_balanced)
@@ -282,7 +282,7 @@ class TestImagenServiceMethods:
 
         # Test creative preservation
         request_dto_creative = UpscaleImagenDto(
-            user_image="gs://bucket/input.png",
+            user_image="gs://test-bucket/input.png",
             upscale_factor="x2",
             image_preservation_factor=0.2,
             generation_model=GenerationModelEnum.GEMINI_3_1_FLASH_IMAGE,
@@ -296,7 +296,7 @@ class TestImagenServiceMethods:
             ),
         ):
             mock_gen_img = MagicMock()
-            mock_gen_img.image.gcs_uri = "gs://bucket/upscaled.png"
+            mock_gen_img.image.gcs_uri = "gs://test-bucket/upscaled.png"
             mock_gemini_gen.return_value = (mock_gen_img, None)
 
             await imagen_service.upscale_image(request_dto_creative)
@@ -328,7 +328,7 @@ class TestImagenServiceMethods:
         )
 
         request_dto = UpscaleImagenDto(
-            user_image="gs://bucket/input.png",
+            user_image="gs://test-bucket/input.png",
             upscale_factor="x4",
             generation_model=GenerationModelEnum.GEMINI_3_1_FLASH_IMAGE,
         )
@@ -342,7 +342,7 @@ class TestImagenServiceMethods:
             ),
         ):
             mock_gen = MagicMock()
-            mock_gen.image.gcs_uri = "gs://bucket/gemini_images/raw.png"
+            mock_gen.image.gcs_uri = "gs://test-bucket/gemini_images/raw.png"
             mock_gemini_gen.return_value = (mock_gen, None)
 
             result = await imagen_service.upscale_image(request_dto)
@@ -393,7 +393,7 @@ class TestImagenServiceMethods:
             ),
         ):
             mock_gen = MagicMock()
-            mock_gen.image.gcs_uri = "gs://bucket/gemini_images/raw.png"
+            mock_gen.image.gcs_uri = "gs://test-bucket/gemini_images/raw.png"
             mock_gemini_gen.return_value = (mock_gen, None)
 
             result = await imagen_service.upscale_image(request_dto)
@@ -404,7 +404,7 @@ class TestImagenServiceMethods:
     @pytest.mark.anyio
     async def test_upscale_image_gemini_failure(self, imagen_service):
         request_dto = UpscaleImagenDto(
-            user_image="gs://bucket/input.png",
+            user_image="gs://test-bucket/input.png",
             upscale_factor="x2",
             generation_model=GenerationModelEnum.GEMINI_3_1_FLASH_IMAGE,
         )
@@ -424,6 +424,37 @@ class TestImagenServiceMethods:
                 match="Image upscaling generation failed or returned no data",
             ):
                 await imagen_service.upscale_image(request_dto)
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        "bad_user_image",
+        [
+            "gs://other-bucket/secret.png",
+            "gs://test-bucket-evil/secret.png",
+            " gs://other-bucket/secret.png",
+            "GS://other-bucket/secret.png",
+            "gs://test-bucket/",
+            "gs://test-bucket",
+            "not-valid-base64!!!",
+        ],
+    )
+    async def test_upscale_image_rejects_disallowed_or_malformed_user_image(
+        self, imagen_service, bad_user_image
+    ):
+        request_dto = UpscaleImagenDto(
+            user_image=bad_user_image,
+            upscale_factor="x2",
+            generation_model=GenerationModelEnum.GEMINI_3_1_FLASH_IMAGE,
+        )
+
+        with patch(
+            "src.images.imagen_service.gemini_generate_image"
+        ) as mock_gemini_gen:
+            with pytest.raises(ValueError):
+                await imagen_service.upscale_image(request_dto)
+
+        imagen_service.gcs_service.download_bytes_from_gcs.assert_not_called()
+        mock_gemini_gen.assert_not_called()
 
     @pytest.mark.anyio
     async def test_start_image_generation_job_success(

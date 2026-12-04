@@ -21,6 +21,9 @@ from os import getenv
 from google.auth import credentials
 from google.cloud import iam_credentials_v1, storage
 
+from src.common.storage_service import parse_gcs_uri_for_bucket
+from src.config.config_service import config_service
+
 logger = logging.getLogger(__name__)
 
 
@@ -104,6 +107,11 @@ class IamSignerCredentials(credentials.Signing):
         if not gcs_uri or (gcs_uri and not gcs_uri.startswith("gs://")):
             return gcs_uri or ""
 
+        allowed_bucket = config_service.GENMEDIA_BUCKET
+        blob_name = parse_gcs_uri_for_bucket(gcs_uri, allowed_bucket)
+        if blob_name is None:
+            return ""
+
         # Check cache first
         cached_url = self._get_cached_url(gcs_uri, expiration_hours)
         if cached_url:
@@ -116,8 +124,7 @@ class IamSignerCredentials(credentials.Signing):
         try:
             # 2. Parse the GCS URI and create a blob object.
             storage_client = storage.Client()
-            bucket_name, blob_name = gcs_uri.replace("gs://", "").split("/", 1)
-            bucket = storage_client.bucket(bucket_name)
+            bucket = storage_client.bucket(allowed_bucket)
             blob = bucket.blob(blob_name)
 
             # 3. Generate the signed URL, passing the custom credentials.
