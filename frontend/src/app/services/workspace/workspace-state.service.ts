@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 
+import {environment} from '../../../environments/environment';
 import {computed, Injectable, signal} from '@angular/core';
 import {BehaviorSubject, Observable} from 'rxjs';
 import {UserModel, UserRolesEnum} from '../../common/models/user.model';
 import {WorkspaceRole} from '../../common/models/workspace-member.model';
 import {Workspace, WorkspaceScope} from '../../common/models/workspace.model';
+
+const KEEP_ACTIVE_WORKSPACE = Boolean((environment as {keepActiveWorkspace?: boolean}).keepActiveWorkspace); // KEEP_ACTIVE_WORKSPACE_V1
 
 export interface TargetWorkspaceParam {
   workspaceId: number | null;
@@ -322,7 +325,7 @@ export class WorkspaceStateService {
 
   getTargetWorkspaceParam(): TargetWorkspaceParam {
     return {
-      workspaceId: this.personalWorkspaceId() ?? this.getActiveWorkspaceId(),
+      workspaceId: KEEP_ACTIVE_WORKSPACE ? this.getActiveWorkspaceId() : (this.personalWorkspaceId() ?? this.getActiveWorkspaceId()), // KEEP_ACTIVE_WORKSPACE_V1
     };
   }
 

@@ -1,3 +1,4 @@
+import os
 # Copyright 2026 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -96,6 +97,18 @@ async def _resolve_requested_folder_for_personal(
     return None
 
 
+async def _keep_active_workspace(ws_auth, workspace, user) -> bool:
+    """KEEP_ACTIVE_WORKSPACE_V1: with GENERATION_KEEP_ACTIVE_WORKSPACE=true, outputs stay in the
+    active workspace for users allowed to write there; viewers still go to their personal workspace."""
+    if os.getenv("GENERATION_KEEP_ACTIVE_WORKSPACE", "").lower() != "true":
+        return False
+    try:
+        await ws_auth.authorize_write(workspace.id, user)
+    except HTTPException:
+        return False
+    return True
+
+
 async def resolve_generation_context(
     db: AsyncSession,
     requested_workspace_id: int,
@@ -114,7 +127,7 @@ async def resolve_generation_context(
     ws_auth = WorkspaceAuth(ws_repo)
     workspace = await ws_auth.authorize(requested_workspace_id, user)
 
-    if workspace.scope == WorkspaceScopeEnum.PERSONAL:
+    if workspace.scope == WorkspaceScopeEnum.PERSONAL or await _keep_active_workspace(ws_auth, workspace, user):
         output_ws_id, effective_folder_id = (
             requested_workspace_id,
             requested_folder_id,

@@ -26,6 +26,7 @@ export const environment = {
   },
   production: true,
   isLocal: false,
+  keepActiveWorkspace: true, // KEEP_ACTIVE_WORKSPACE_V1
   firebaseSessionAllEnvs: true, // FIREBASE_SESSION_ALL_ENVS_V1
   backendURL: 'BACKEND_URL_PLACEHOLDER',
   EMAIL_REGEX:
