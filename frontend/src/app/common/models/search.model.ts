@@ -29,6 +29,8 @@ export type ImagenRequest = {
   sourceAssetIds?: number[];
   sourceMediaItems?: SourceMediaItemLink[];
   workspaceId?: number;
+  contextWorkspaceId?: number;
+  parentMediaItemId?: number | null;
   useBrandGuidelines: boolean;
   enhancePrompt?: boolean;
   googleSearch?: boolean;
@@ -78,10 +80,12 @@ export type VeoRequest = {
   sourceVideoAssetId?: AssetReferenceDto;
   sourceMediaItems?: SourceMediaItemLink[];
   workspaceId?: number;
+  contextWorkspaceId?: number;
   useBrandGuidelines: boolean;
   enhancePrompt?: boolean;
   referenceImages?: ReferenceImageDto[];
   parentMediaItemId?: number | null;
+  parentMediaIndex?: number;
   resolution?: '1K' | '2K' | '4K';
   referenceVideos?: AssetReferenceDto[] | null; // MULTI_VIDEO_UI_V1
   folderId?: number | null; // OUTPUT_FOLDER_UI_V1

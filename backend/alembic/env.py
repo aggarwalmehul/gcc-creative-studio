@@ -41,6 +41,7 @@ from src.audit.audit_model import AuditEvent  # AUDIT_TRAIL_V1
 from src.source_assets.schema.source_asset_model import SourceAsset
 from src.media_templates.schema.media_template_model import MediaTemplate
 from src.common.schema.unified_gallery_view import UnifiedGalleryView
+from src.lineage.schema.item_lineage_model import ItemLineage
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

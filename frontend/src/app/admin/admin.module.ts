@@ -60,6 +60,7 @@ import {TagsManagementComponent} from './tags-management/tags-management.compone
 import {AdminHomeComponent} from './admin-home/admin-home.component';
 import {TokenUsageManagementComponent} from './token-usage-management/token-usage.component';
 import {AuditLogComponent} from './audit-log/audit-log.component'; // AUDIT_VIEWER_V1
+import {AdminVersionBannerComponent} from './admin-version-banner/admin-version-banner.component';
 
 @NgModule({
   declarations: [
@@ -76,6 +77,7 @@ import {AuditLogComponent} from './audit-log/audit-log.component'; // AUDIT_VIEW
     AdminHomeComponent,
     TokenUsageManagementComponent,
     AuditLogComponent,
+    AdminVersionBannerComponent,
   ],
   imports: [
     CommonModule,

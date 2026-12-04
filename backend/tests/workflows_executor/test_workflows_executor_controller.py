@@ -510,8 +510,8 @@ def test_resolve_loop_items_route_wires_guard_and_dependencies():
             **CONTEXT,
             "step_id": "loop_1",
             "workspace_id": 1,
-            "inputs": {},
-            "config": {"mode": "folder", "folder_id": 42, "item_type": "image"},
+            "inputs": {"folder": 42},
+            "config": {"mode": "folder", "item_type": "image"},
         },
         headers={"Authorization": AUTH},
     )
@@ -520,7 +520,7 @@ def test_resolve_loop_items_route_wires_guard_and_dependencies():
     assert response.json()["total_iterations"] == 0
     request = service.resolve_loop_items.await_args.args[0]
     kwargs = service.resolve_loop_items.await_args.kwargs
-    assert request.config.folder_id == 42
+    assert request.inputs.folder == 42
     assert kwargs["user"] == USER
     assert kwargs["folder_repository"] is folder_repository
     assert kwargs["gallery_repository"] is gallery_repository
@@ -607,6 +607,26 @@ def test_resolve_loop_items_rejects_invalid_linked_body(fake_service, body):
     response = client.post(
         f"{PREFIX}/resolve-loop-items",
         json=body,
+        headers={"Authorization": AUTH},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error_category"] == "INVALID_INPUT"
+
+
+@pytest.mark.parametrize("folder", ["42", True, 0, -1, 1.5])
+def test_resolve_loop_items_rejects_non_strict_folder(fake_service, folder):
+    _, client = _build_client(fake_service)
+
+    response = client.post(
+        f"{PREFIX}/resolve-loop-items",
+        json={
+            **CONTEXT,
+            "step_id": "loop_1",
+            "workspace_id": 1,
+            "inputs": {"folder": folder},
+            "config": {"mode": "folder", "item_type": "image"},
+        },
         headers={"Authorization": AUTH},
     )
 
@@ -726,7 +746,6 @@ def test_resolve_loop_items_requires_authentication_and_authorized_role():
     service.resolve_loop_items.assert_not_awaited()
 
 
-@pytest.mark.skip(reason="UPFIX_1204_V1: this fork's GenerateTextRequest has no workspace_id, so the Generate Text workspace check cannot run; role checks and safety filters still apply. Returns with the full upstream merge.")
 def test_generate_text_enforces_workspace_auth_when_workspace_id_present(
     fake_service,
 ):
@@ -756,7 +775,6 @@ def test_generate_text_enforces_workspace_auth_when_workspace_id_present(
     fake_service.generate_text.assert_not_awaited()
 
 
-@pytest.mark.skip(reason="UPFIX_1204_V1: this fork's GenerateTextRequest has no workspace_id, so the Generate Text workspace check cannot run; role checks and safety filters still apply. Returns with the full upstream merge.")
 def test_generate_text_forwards_x_user_authorization_precedence(fake_service):
     from src.workspaces.workspace_auth_guard import WorkspaceAuth
 
