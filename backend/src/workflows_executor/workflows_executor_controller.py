@@ -99,9 +99,9 @@ async def generate_text(
     workspace_auth: WorkspaceAuth = Depends(),
     service: WorkflowsExecutorService = Depends(),
 ):
-    if request.workspace_id is not None:
+    if getattr(request, "workspace_id", None) is not None:
         await workspace_auth.authorize(
-            workspace_id=request.workspace_id,
+            workspace_id=getattr(request, "workspace_id", None),
             user=current_user,
         )
     guard = StepIdempotencyGuard.from_request(
