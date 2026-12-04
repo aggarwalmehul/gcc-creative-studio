@@ -22,6 +22,7 @@ import pytest
 from fastapi import HTTPException
 from PIL import Image as PILImage
 
+from src.source_assets.dto.finalize_upload_dto import FinalizeSourceAssetUploadDto  # UPFIX_1204_V1
 from src.common.base_dto import AspectRatioEnum, MimeTypeEnum
 from src.source_assets.schema.source_asset_model import (
     AssetScopeEnum,
