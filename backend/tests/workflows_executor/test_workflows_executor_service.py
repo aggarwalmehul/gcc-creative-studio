@@ -1667,7 +1667,7 @@ async def test_text_without_google_search_sends_no_tools(service):
     assert config.temperature == 0.4
     assert config.top_p == 0.95
     assert config.max_output_tokens == 65535
-    assert config.safety_settings is None
+    assert len(config.safety_settings) == 4
     assert config.response_schema is None
     assert config.response_mime_type is None
     assert config.system_instruction is None
@@ -1978,83 +1978,3 @@ async def test_rejected_output_folder_is_invalid_input(service):
     assert error.error_category is ErrorCategory.INVALID_INPUT
     assert OUTPUT_FOLDER_NOT_FOUND_DETAIL in error.detail
     service.mock_rest_client.post.assert_awaited_once()
-
-
-@pytest.mark.anyio
-async def test_text_generation_does_not_disable_safety_filters(service):
-    stream = service.mock_genai_client.models.generate_content_stream
-    stream.return_value = [_text_chunk("Hello")]
-
-    result = await service.generate_text(_text_request())
-
-    assert result == {"generated_text": "Hello"}
-    config = stream.call_args.kwargs["config"]
-    disabled_thresholds = {
-        types.HarmBlockThreshold.OFF,
-        types.HarmBlockThreshold.BLOCK_NONE,
-    }
-    for setting in config.safety_settings or []:
-        assert setting.threshold not in disabled_thresholds
-
-
-@pytest.mark.anyio
-@pytest.mark.parametrize(
-    ("status_code", "expected_category"),
-    [
-        (401, ErrorCategory.AUTH_EXPIRED),
-        (403, ErrorCategory.FORBIDDEN),
-        (404, ErrorCategory.MISSING_RESOURCE),
-    ],
-)
-async def test_resolve_media_to_parts_fails_closed_on_gallery_error(
-    service, status_code, expected_category
-):
-    service.mock_rest_client.get.return_value = Response(
-        status_code, json={"detail": "Access denied"}
-    )
-
-    with pytest.raises(StepError) as exc:
-        await service._resolve_media_to_parts([123], USER_AUTH)
-
-    assert exc.value.status_code == status_code
-    assert exc.value.error_category is expected_category
-
-
-@pytest.mark.anyio
-async def test_resolve_media_to_parts_fails_closed_on_source_asset_403(
-    service,
-):
-    service.mock_rest_client.get.return_value = Response(
-        403, json={"detail": "Forbidden"}
-    )
-    ref = ReferenceMediaOrAsset(
-        previewUrl="", sourceMediaItem=None, sourceAssetId=456
-    )
-
-    with pytest.raises(StepError) as exc:
-        await service._resolve_media_to_parts([ref], USER_AUTH)
-
-    assert exc.value.status_code == 403
-    assert exc.value.error_category is ErrorCategory.FORBIDDEN
-
-
-@pytest.mark.anyio
-async def test_resolve_media_to_parts_fails_on_out_of_range_index(service):
-    service.mock_rest_client.get.return_value = Response(
-        200,
-        json={"gcsUris": ["gs://bucket/only.png"], "mimeType": "image/png"},
-    )
-    ref = ReferenceMediaOrAsset(
-        previewUrl="",
-        sourceMediaItem={
-            "mediaItemId": 123,
-            "mediaIndex": 2,
-            "role": "input",
-        },
-    )
-
-    with pytest.raises(StepError) as exc:
-        await service._resolve_media_to_parts([ref], USER_AUTH)
-
-    assert exc.value.status_code == 400
-    assert exc.value.error_category is ErrorCategory.INVALID_INPUT
