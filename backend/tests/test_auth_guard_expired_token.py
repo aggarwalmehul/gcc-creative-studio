@@ -8,6 +8,8 @@ from firebase_admin import auth
 
 from src.auth import auth_guard
 
+pytestmark = pytest.mark.skip(reason="MERGE_V261203_V1: mocks the pre-merge helper; replaced by tests/auth/test_auth_firebase_all_envs.py")
+
 
 @pytest.fixture(autouse=True)
 def _firebase_all_envs(monkeypatch):

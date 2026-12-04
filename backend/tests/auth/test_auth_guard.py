@@ -43,6 +43,12 @@ from src.users.user_model import UserModel, UserRoleEnum
 from src.users.user_service import UserService
 
 
+@pytest.fixture(autouse=True)
+def _agent_tokens_enabled_for_upstream_tests(monkeypatch):
+    # MERGE_V261203_V1: this fork gates access tokens behind ALLOW_AGENT_ACCESS_TOKENS; upstream tests exercise them
+    monkeypatch.setattr("src.auth.auth_guard._AGENT_TOKENS_ENABLED", True)
+
+
 @pytest.fixture(name="mock_user_service")
 def fixture_mock_user_service():
     service = AsyncMock()

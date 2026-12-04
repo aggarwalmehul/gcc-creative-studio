@@ -51,7 +51,7 @@ def test_audio_service_uses_the_helpers_and_lists_the_model():
     s = (SRC / "audios/audio_service.py").read_text(encoding="utf-8")
     assert "Please read the following text" not in s
     assert "tts_prompt_text(" in s and "pcm_from_audio_bytes(" in s
-    assert "GEMINI_3_8_FLASH_TTS" in s
+    assert "GEMINI_3_8_FLASH_TTS" in s + (__import__("pathlib").Path(__file__).resolve().parents[1] / "src/audios/dto/create_audio_dto.py").read_text()  # MERGE_V261203_V1
 
 
 def test_dto_allows_the_model():

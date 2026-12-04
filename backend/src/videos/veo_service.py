@@ -70,6 +70,8 @@ def _api_message(error_text: str) -> str | None:
 
 def _classify_generation_error(raw_error) -> tuple[str, str]:
     s = str(raw_error)
+    if "is missing or outside workspace" in s or "not found, not accessible" in s:  # MERGE_V261203_V1
+        return ("invalid_reference", s.strip()[:300])
     api_message = _api_message(s)
     if "'code': 3" in s or "usage guidelines" in s:
         return (

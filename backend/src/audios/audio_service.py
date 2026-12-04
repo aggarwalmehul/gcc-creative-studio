@@ -844,8 +844,7 @@ def _process_audio_in_background(
                                     response = client.models.generate_content(
                                         model=_tts_model,
                                         contents=[
-                                            "Please read the following text: \n"
-                                            + request_dto.prompt
+                                            tts_prompt_text(_tts_model, request_dto.prompt)  # TTS_3_8_V1
                                         ],
                                         config=types.GenerateContentConfig(
                                             response_modalities=["AUDIO"],
@@ -1713,6 +1712,7 @@ class AudioService:
         executor: ThreadPoolExecutor,
     ) -> MediaItemResponse:
         is_lyria_3_pro = request_dto.model in getattr(AudioService, "MUSIC_MODELS_V3", set())  # MERGE_V261203_V1
+        lyria_3_pro_raw_data = None  # MERGE_V261203_V1: upstream's Lyria 3 path replaced our stash
         is_music = request_dto.model in self.MUSIC_MODELS
         ref_media_ids = [
             item.media_item_id
