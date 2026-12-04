@@ -2949,7 +2949,7 @@ class TestBackgroundWorkers:
             patch("src.multimodal.gemini_service.GeminiModelSetup.init"),
             patch.multiple(
                 "src.videos.veo_service",
-                GenAIModelSetup=MagicMock(init=MagicMock(return_value=client)),
+                GenAIModelSetup=MagicMock(init=MagicMock(return_value=client), init_regional=MagicMock(return_value=client)),  # VEO_REGIONAL_CLIENT_V1
                 MediaRepository=MagicMock(return_value=media_repo),
                 SourceAssetRepository=MagicMock(),
                 GcsService=MagicMock(return_value=gcs),

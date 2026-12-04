@@ -1728,9 +1728,7 @@ def _process_video_concatenation_in_background(
                         for video_input in request_dto.inputs:
                             gcs_uri: str | None = None
                             if video_input.type == "media_item":
-                                item = await owned_media_item(
-                                    media_repo, video_input.id, request_dto.workspace_id
-                                )
+                                item = await _get_active_media_item(media_repo, video_input.id)  # MERGE_V261203_V1: authorizer decides shared access
                                 if (
                                     not item
                                     or not await authorizer.is_allowed(item)

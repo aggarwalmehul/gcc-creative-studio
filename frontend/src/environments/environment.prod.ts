@@ -26,6 +26,7 @@ export const environment = {
   },
   production: true,
   isLocal: false,
+  firebaseSessionAllEnvs: true, // FIREBASE_SESSION_ALL_ENVS_V1
   backendURL: 'BACKEND_URL_PLACEHOLDER',
   EMAIL_REGEX:
     /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/,

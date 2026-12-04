@@ -80,7 +80,7 @@ const USER_DETAILS = 'USER_DETAILS';
 const LOGIN_ROUTE = '/login';
 const RENEW_LOCK_NAME = 'cs-session-renew';
 // FIREBASE_SESSION_ALL_ENVS_V1: this deployment signs in with Firebase everywhere, so renewals use Firebase too.
-const FIREBASE_SESSION_ALL_ENVS = true;
+const FIREBASE_SESSION_ALL_ENVS = Boolean((environment as {firebaseSessionAllEnvs?: boolean}).firebaseSessionAllEnvs);
 const LOCK_WAIT_TIMEOUT_MS = 12000;
 const ACCOUNT_SWITCH_SYNC_TIMEOUT_MS = 1500;
 const SESSION_EXPIRED_MESSAGE = 'Your session expired. Please sign in again.';
