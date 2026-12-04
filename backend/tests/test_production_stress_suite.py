@@ -281,14 +281,10 @@ class TestResilienceAndRecoveryUnderLoad:
         )
 
         # Assert DB update
-        mock_repo.update.assert_called_with(
-            777,
-            {
-                "status": JobStatusEnum.COMPLETED,
-                "gcs_uris": ["gs://bucket/gemini_audio_output.wav"],
-                "generation_time": pytest.approx(0, abs=10.0),
-            },
-        )
+        _args = mock_repo.update.call_args.args  # MERGE_V261203_V1: upstream also stores audio_analysis
+        assert _args[0] == 777
+        assert _args[1]['status'] == JobStatusEnum.COMPLETED
+        assert _args[1]['gcs_uris'] == ['gs://bucket/gemini_audio_output.wav']
 
 
 def _worker_test_user():

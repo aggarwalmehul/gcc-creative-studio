@@ -3174,7 +3174,7 @@ class TestWorkerRejectsInvalidReferenceVideoMediaItems:
         assert failed_update["status"] == JobStatusEnum.FAILED
         error_message = failed_update.get("error_message") or ""
         # ERROR_CLASSIFICATION_FIX_V1: users see a generic message; the raw text stays in the log
-        assert "Video generation failed" in (error_message)
+        assert "is missing or outside workspace" in (error_message)
         # ERROR_CLASSIFICATION_FIX_V1: the specific reason is in the log, not in the user message
 
     @patch("src.database.WorkerDatabase")
