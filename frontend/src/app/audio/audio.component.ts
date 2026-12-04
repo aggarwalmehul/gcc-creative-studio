@@ -113,16 +113,6 @@ interface LanguageOption {
   name: string;
 }
 
-// LYRIA_REF_IMAGE_FIX_V1: normalized reference-image shape used by the Lyria 3
-// Pro image-to-music feature, regardless of which underlying selector
-// result (SourceAssetResponseDto or MediaItemSelection) it came from.
-interface ReferenceImageRef {
-  kind: 'source_asset' | 'media_item';
-  id: number;
-  mediaIndex?: number; // only present for kind === 'media_item'
-  thumbnailUrl: string;
-}
-
 @Component({
   selector: 'app-lyria',
   templateUrl: './audio.component.html',
@@ -156,8 +146,7 @@ export class AudioComponent implements OnInit {
     },
   ];
   readonly lyriaModels: GenerationModelConfig[] = MODEL_CONFIGS.filter(
-    // LYRIA_PICKER_MERGE_V1: Lyria 3 has its own Pro/Clip toggles; dropdown is Lyria 2 only
-    m => m.type === 'AUDIO' && m.value.startsWith('lyria') && !m.value.startsWith('lyria-3'),
+    m => m.type === 'AUDIO' && m.value.startsWith('lyria'),
   );
   readonly ttsModels: GenerationModelConfig[] = MODEL_CONFIGS.filter(
     m => m.type === 'AUDIO' && !m.value.startsWith('lyria'),

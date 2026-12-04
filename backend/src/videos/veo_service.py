@@ -1739,9 +1739,7 @@ def _process_video_concatenation_in_background(
                                     )
                                 gcs_uri = item.gcs_uris[0]
                             elif video_input.type == "source_asset":
-                                asset = await owned_source_asset(
-                                    source_asset_repo, video_input.id, user
-                                )
+                                asset = await source_asset_repo.get_by_id(video_input.id)  # MERGE_V261203_V1: authorizer decides (worker has no user)
                                 if (
                                     not asset
                                     or _is_asset_deleted(asset)
