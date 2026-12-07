@@ -332,6 +332,11 @@ export class WorkspaceStateService {
   getReferencedGenerationWorkspaceParams(): ReferencedGenerationWorkspaceParams {
     const activeId = this.getActiveWorkspaceId();
     const personalId = this.personalWorkspaceId();
+    if (KEEP_ACTIVE_WORKSPACE && activeId) {
+      // KEEP_ACTIVE_WORKSPACE_V2: outputs with references stay in the active workspace;
+      // the backend still routes viewers to their personal workspace.
+      return {workspaceId: activeId};
+    }
     const workspaceId = personalId ?? activeId;
     const contextWorkspaceId =
       activeId && personalId && activeId !== personalId ? activeId : undefined;
