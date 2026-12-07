@@ -201,7 +201,7 @@
 
   <!-- Inline revision status -->
   <div
-    *ngIf="isInPersonalWorkspace && !isSelectorMode && cardStatusText"
+    *ngIf="showRevisionStatus && !isSelectorMode && cardStatusText"
     class="card-status-line tabular-nums"
     [class.with-tags]="(item.tags?.length ?? 0) > 0"
   >

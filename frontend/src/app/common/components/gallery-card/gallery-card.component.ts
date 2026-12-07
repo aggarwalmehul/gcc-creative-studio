@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import {environment} from '../../../../environments/environment';
 import {
   Component,
   Input,
@@ -50,6 +51,8 @@ import {GalleryDragPayload} from '../../models/folder.model';
 import {WorkspaceStateService} from '../../../services/workspace/workspace-state.service';
 import {PromoteLauncherService} from '../../services/promote-launcher.service';
 import {GalleryService} from '../../../gallery/gallery.service';
+
+const KEEP_ACTIVE_WORKSPACE = Boolean((environment as {keepActiveWorkspace?: boolean}).keepActiveWorkspace); // KEEP_ACTIVE_WORKSPACE_V3
 
 @Component({
   selector: 'app-gallery-card',
@@ -145,6 +148,11 @@ export class GalleryCardComponent implements OnDestroy {
   loadedMedia: Record<number, boolean> = {};
   hoveredVideoId: number | null = null;
   hoveredAudioId: number | null = null;
+
+  /** KEEP_ACTIVE_WORKSPACE_V3: revision status also shows for stacks kept in a shared workspace. */
+  get showRevisionStatus(): boolean {
+    return this.isInPersonalWorkspace || (KEEP_ACTIVE_WORKSPACE && (this.item?.revisionCount ?? 1) > 1);
+  }
 
   get isInPersonalWorkspace(): boolean {
     return this.workspaceStateService.isPersonalItem(this.item);
