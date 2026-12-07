@@ -17,6 +17,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from src.common.base_dto import GenerationModelEnum
 from src.auth.auth_guard import get_current_user
 from src.common.base_dto import MimeTypeEnum
 from src.galleries.dto.gallery_response_dto import MediaItemResponse
@@ -62,8 +63,15 @@ def fixture_client(mock_user, mock_audio_service, mock_workspace_auth):
     return TestClient(app)
 
 
+@pytest.mark.parametrize(
+    ("requested_model", "expected_model"),
+    [
+        ("lyria-002", "lyria-002"),
+        (GenerationModelEnum.GEMINI_3_1_PRO_TTS.value, "gemini-3.8-flash-tts"),
+    ],
+)
 def test_generate_audio_success(
-    client, mock_audio_service, mock_workspace_auth
+    client, mock_audio_service, mock_workspace_auth, requested_model, expected_model
 ):
     mock_response = MediaItemResponse(
         id=123,
@@ -85,13 +93,16 @@ def test_generate_audio_success(
     payload = {
         "prompt": "Create an epic song",
         "workspace_id": 1,
-        "model": "lyria-002",
+        "model": requested_model,
         "sample_count": 1,
     }
 
+    if requested_model == GenerationModelEnum.GEMINI_3_1_PRO_TTS.value:
+        payload["voice_name"] = "Aoede"
+
     response = client.post("/api/audios/generate", json=payload)
 
-    assert response.status_code == 200
+    assert response.status_code == 200, response.text
     assert response.json()["id"] == 123
     mock_workspace_auth.authorize.assert_called_once()
     mock_audio_service.start_audio_generation_job.assert_called_once()
@@ -101,6 +112,7 @@ def test_generate_audio_success(
         ]
     )
     assert request_dto.folder_id is None
+    assert request_dto.model.value == expected_model
 
 
 AUDIO_PAYLOAD = {

@@ -58,9 +58,9 @@ async def generate_audio(
     Chirp/Gemini for speech).
     """
     # GEMINI_TTS_REMAP_AT_INGRESS_V1: 3.1 Pro TTS 404s on Vertex; remap before the job so
-    # token logs, billing units, file names and the media record all say 3.1 Flash.
+    # token logs, billing units, file names and the media record all say 3.8 Flash.
     if create_audio_dto.model == GenerationModelEnum.GEMINI_3_1_PRO_TTS:
-        create_audio_dto.model = GenerationModelEnum.GEMINI_3_1_FLASH_TTS
+        create_audio_dto.model = GenerationModelEnum.GEMINI_3_8_FLASH_TTS
     await workspace_auth.authorize(
         workspace_id=create_audio_dto.workspace_id,
         user=current_user,

@@ -835,9 +835,9 @@ def _process_audio_in_background(
                                         if request_dto.voice_name
                                         else VoiceEnum.PUCK.value
                                     )
-                                    # GEMINI_TTS_PRO_404_FALLBACK_V1: 3.1 Pro TTS 404s; serve stale requests with 3.1 Flash TTS
+                                    # GEMINI_TTS_PRO_404_FALLBACK_V1: 3.1 Pro TTS 404s; serve stale requests with 3.8 Flash TTS
                                     _tts_model = (
-                                        GenerationModelEnum.GEMINI_3_1_FLASH_TTS.value
+                                        GenerationModelEnum.GEMINI_3_8_FLASH_TTS.value
                                         if request_dto.model == GenerationModelEnum.GEMINI_3_1_PRO_TTS
                                         else request_dto.model.value
                                     )
@@ -863,7 +863,7 @@ def _process_audio_in_background(
                                     # usage at all.
                                     log_tokens(
                                         "creative-studio",
-                                        request_dto.model.value,
+                                        _tts_model,
                                         response,
                                     )
                                     parts = (
@@ -1594,7 +1594,11 @@ def _process_audio_in_background(
                         try:
                             if config_service.BILLING_UNITS_ENABLED:
                                 _n = len(permanent_gcs_uris)
-                                _model_id = getattr(request_dto.model, "value", str(request_dto.model))
+                                _model_id = (
+                                    GenerationModelEnum.GEMINI_3_8_FLASH_TTS.value
+                                    if request_dto.model == GenerationModelEnum.GEMINI_3_1_PRO_TTS
+                                    else getattr(request_dto.model, "value", str(request_dto.model))
+                                )
                                 if _n:
                                     if (
                                         request_dto.model in AudioService.GEMINI_MODELS

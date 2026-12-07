@@ -272,12 +272,30 @@ class TestResilienceAndRecoveryUnderLoad:
             workspace_id=1,
         )
 
-        _process_audio_in_background(
-            media_item_id=777,
-            request_dto=sample_dto,
-            user_email="tester@example.com",
-            user_id=1,
+        from unittest.mock import patch
+        from src.audios import audio_service
 
+        expected_model = "gemini-3.8-flash-tts"
+        with (
+            patch.object(audio_service.config_service, "BILLING_UNITS_ENABLED", True),
+            patch.object(audio_service, "log_tokens") as token_log,
+            patch.object(audio_service, "log_billing_units") as billing_log,
+        ):
+            _process_audio_in_background(
+                media_item_id=777,
+                request_dto=sample_dto,
+                user_email="tester@example.com",
+                user_id=1,
+
+            )
+
+        mock_client.models.generate_content.assert_called_once()
+        assert mock_client.models.generate_content.call_args.kwargs["model"] == expected_model
+        token_log.assert_called_once_with(
+            "creative-studio", expected_model, mock_client.models.generate_content.return_value
+        )
+        billing_log.assert_called_once_with(
+            "creative-studio", expected_model, "characters", float(len(sample_dto.prompt))
         )
 
         # Assert DB update
