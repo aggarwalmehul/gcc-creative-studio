@@ -70,7 +70,7 @@ async def test_workspace_create_and_invite_are_recorded():
     updated.name = "Team"
     wrepo.add_member_to_workspace.return_value = updated
     urepo = AsyncMock()
-    urepo.get_by_email.return_value = MagicMock(id=5, email="member@example.com")
+    urepo.get_by_email.return_value = MagicMock(id=5, email="member@example.com", deleted_at=None)
     audit = AsyncMock()
     svc = ws.WorkspaceService(workspace_repo=wrepo, user_repo=urepo, email_service=MagicMock(), audit_repo=audit)
     owner = MagicMock(id=1, email="owner@example.com", roles=[UserRoleEnum.ADMIN])

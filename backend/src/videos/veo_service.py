@@ -113,6 +113,7 @@ from src.common.schema.media_item_model import (
     SourceMediaItemLink,
 )
 from src.common.storage_service import GcsService
+from src.common.vertex_error_utils import format_vertex_model_error
 from src.config.config_service import config_service
 from src.folders.agent_output_folder import resolve_agent_output_folder_id
 from src.galleries.dto.gallery_response_dto import MediaItemResponse
@@ -284,7 +285,6 @@ def _process_video_in_background(
                     gcs_service = GcsService()
 
                     try:
-                        client = GenAIModelSetup.init_regional()  # Veo is regional-only (us-central1)
                         cfg = config_service
                         gcs_output_directory = f"gs://{cfg.GENMEDIA_BUCKET}"
 
@@ -1339,6 +1339,7 @@ def _process_video_in_background(
                             }
 
                         else:
+                            client = GenAIModelSetup.get_regional_client()
                             # Map DTO resolution ("1K", "2K", "4K") to GenAI SDK supported resolutions ("720p", "1080p", "4k")
                             api_resolution = VIDEO_RESOLUTION_MAP.get(
                                 request_dto.resolution, "720p"
@@ -1642,9 +1643,19 @@ def _process_video_in_background(
                             exc_info=True,
                         )  # exc_info=True still adds the full traceback
                         # --- ON FAILURE, UPDATE THE DOCUMENT WITH AN ERROR STATUS ---
+                        video_location = (
+                            "global"
+                            if request_dto.generation_model.is_gemini_omni_model
+                            else GenAIModelSetup.resolve_regional_location()
+                        )
+                        friendly_error = format_vertex_model_error(
+                            e,
+                            model_name=request_dto.generation_model.value,
+                            location=video_location,
+                        )
                         error_update_data = {
                             "status": JobStatusEnum.FAILED,
-                            "error_message": _user_message,
+                            "error_message": friendly_error or (_user_message),  # MERGE_V261208_V1: upstream 404/403 model/region copy first
                         }
                         await media_repo.update(
                             media_item_id, error_update_data

@@ -15,6 +15,7 @@
  */
 
 import {Injectable} from '@angular/core';
+import {normalizeVoice, VoiceEnum} from '../audio/audio.constants';
 import {MODEL_CONFIGS} from '../common/config/model-config';
 
 export interface AudioState {
@@ -29,16 +30,11 @@ export interface AudioState {
   seed?: number;
   sampleCount: number;
   selectedLanguage: string;
-  selectedVoice: string;
-  selectedGeminiTtsModel?: string; // GEMINI_3_1_PRO_TTS_DEFAULT_V1
-  // LYRIA_3_PRO_UPGRADE_V1
-  durationSeconds?: number;
-  lyrics?: string;
-  instrumental?: boolean;
+  selectedVoice: VoiceEnum;
 }
 
 export const DEFAULT_LYRIA_MODEL = 'lyria-3-clip-preview';
-export const DEFAULT_TTS_MODEL = 'gemini-3.8-flash-tts';  // TTS_3_8_DEFAULT_V2
+export const DEFAULT_TTS_MODEL = 'gemini-3.8-flash-tts';
 
 @Injectable({
   providedIn: 'root',
@@ -56,11 +52,7 @@ export class AudioStateService {
     seed: undefined,
     sampleCount: 1,
     selectedLanguage: 'en-US',
-    selectedVoice: 'Puck',
-    selectedGeminiTtsModel: 'gemini-3.8-flash-tts', // GEMINI_TTS_PRO_404_FALLBACK_V1
-    durationSeconds: undefined,
-    lyrics: '',
-    instrumental: false,
+    selectedVoice: VoiceEnum.PUCK,
   };
 
   getState(): AudioState {
@@ -120,7 +112,23 @@ export class AudioStateService {
           ? loadedTtsModel
           : this.defaultState.ttsModel;
 
-        return {...this.defaultState, ...parsedState};
+        const normalizedVoice = normalizeVoice(parsedState.selectedVoice);
+        const voiceWasSanitized = parsedState.selectedVoice !== normalizedVoice;
+        parsedState.selectedVoice = normalizedVoice;
+
+        const resolvedState = {...this.defaultState, ...parsedState};
+        if (voiceWasSanitized) {
+          try {
+            localStorage.setItem(
+              this.STORAGE_KEY,
+              JSON.stringify(resolvedState),
+            );
+          } catch {
+            // Ignore storage write-back failures on restricted browsers.
+          }
+        }
+
+        return resolvedState;
       } catch (e) {
         console.error('Failed to parse audio state', e);
         return this.defaultState;
@@ -131,7 +139,11 @@ export class AudioStateService {
 
   updateState(partialState: Partial<AudioState>) {
     const currentState = this.getState();
-    const newState = {...currentState, ...partialState};
+    const merged = {...currentState, ...partialState};
+    const newState: AudioState = {
+      ...merged,
+      selectedVoice: normalizeVoice(merged.selectedVoice),
+    };
     localStorage.setItem(this.STORAGE_KEY, JSON.stringify(newState));
   }
 

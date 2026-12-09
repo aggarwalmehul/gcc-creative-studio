@@ -343,15 +343,24 @@ async def get_current_user(
         if not effective_hd and email:
             effective_hd = email.split("@")[-1].lower()
 
+        # Check if user is allowed by email or organization (case-insensitive)
         is_allowed = False
-        if config_service.ALLOWED_EMAILS and email in config_service.ALLOWED_EMAILS:
-            is_allowed = True
-        if (
-            not is_allowed
-            and config_service.ALLOWED_ORGS
-            and effective_hd in config_service.ALLOWED_ORGS
-        ):
-            is_allowed = True
+        normalized_email = email.strip().lower()
+        normalized_hd = (
+            effective_hd.strip().lower()
+            if isinstance(effective_hd, str)
+            else ""
+        )
+
+        if config_service.ALLOWED_EMAILS:
+            if normalized_email in config_service.ALLOWED_EMAILS:
+                is_allowed = True
+
+        if not is_allowed and config_service.ALLOWED_ORGS:
+            if normalized_hd and normalized_hd in config_service.ALLOWED_ORGS:
+                is_allowed = True
+
+        # If at least one restriction is configured and user is not allowed, reject.
         if (
             config_service.ALLOWED_EMAILS or config_service.ALLOWED_ORGS
         ) and not is_allowed:

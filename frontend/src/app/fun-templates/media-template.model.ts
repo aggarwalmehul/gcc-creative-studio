@@ -98,6 +98,7 @@ export enum GenerationModelEnum {
   // Image-Specific Models
   GEMINI_3_1_FLASH = 'gemini-2.5-flash-image',
   GEMINI_3_PRO = 'gemini-2.5-flash-image',
+  GEMINI_NANO_BANANA_3 = 'gemini-nano-banana-3',
   GEMINI_2_5_FLASH = 'gemini-2.5-flash-image',
 
   // Video-Specific Models
@@ -134,6 +135,7 @@ export interface EnrichedSourceAsset {
   assetId: number;
   role: string; // e.g., 'input', 'style_reference'
   presignedUrl: string;
+  presignedThumbnailUrl?: string;
   gcsUri: string;
 }
 

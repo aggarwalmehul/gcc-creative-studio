@@ -252,6 +252,7 @@ class TestResilienceAndRecoveryUnderLoad:
         # Mock GenAI SDK client
         mock_client = MagicMock()
         mock_genai.init.return_value = mock_client
+        mock_genai.get_global_client.return_value = mock_client  # merged worker uses global client
         mock_content = MagicMock()
         mock_part = MagicMock()
         mock_part.inline_data = MagicMock()

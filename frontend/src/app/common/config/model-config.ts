@@ -26,23 +26,37 @@ export type GenerationMode =
   | 'Text to Audio'
   | 'Multimodal to text';
 
+export type ResolutionTier = '1K' | '2K' | '4K' | '8K';
+
+export const NANO_BANANA_3_MODEL_ID = 'gemini-nano-banana-3';
+export const DEFAULT_IMAGE_MODEL_ID = NANO_BANANA_3_MODEL_ID;
+export const NANO_BANANA_3_ALIASES: ReadonlySet<string> = new Set([
+  'gemini-nano-banana-3',
+]);
+
 export interface ModelCapability {
   supportedModes: GenerationMode[];
   maxReferenceImages: number; // Max images for ingredients/frames modes
   maxReferenceVideos?: number; // Max videos for ingredients mode
   maxConstrainedDuration?: number; // Max duration (s) when a reference video, extend, or an end frame is used; image references keep the full length
   supportedAspectRatios: string[]; // e.g., ['16:9', '1:1']
-  supportedResolutions: ('1K' | '2K' | '4K')[]; // e.g., ['1K', '2K', '4K']
+  supportedResolutions: ResolutionTier[]; // e.g., ['1K', '2K', '4K', '8K']
+  defaultResolution?: ResolutionTier;
   supportedDurations: number[];
   supportsAudio?: boolean; // For video
   supportsVideoExtension?: boolean; // VIDEO_EXTENSION_CAPABILITY_FIX_V1; only Omni models support Turn 2 extension
   supportsNegativePrompt?: boolean;
   supportsGoogleSearch?: boolean;
+  supportsImageSearch?: boolean;
+  supportsUrlContext?: boolean;
   supportsVoice?: boolean;
   supportsLanguage?: boolean;
   supportsSeed?: boolean;
   supportsAudioReference?: boolean;
   supportsVideoReference?: boolean;
+  supportsTransparency?: boolean;
+  supportsThinkingLevel?: boolean;
+  supportsUltraHighRef?: boolean;
 }
 
 export interface GenerationModelConfig {
@@ -61,6 +75,77 @@ export const MODEL_CONFIGS: GenerationModelConfig[] = [
   {
     value: 'gemini-nano-banana-2.1', // NANO_BANANA_2_1_V1 (was gemini-2.5-flash-image)
     viewValue: 'Nano Banana 2.1',
+    type: 'IMAGE',
+    imageSrc: 'assets/images/banana-peel.png',
+    isImage: true,
+    capabilities: {
+      supportedModes: ['Text to Image', 'Ingredients to Image'],
+      maxReferenceImages: 14,
+      supportedAspectRatios: [
+        'auto',
+        '1:1',
+        '16:9',
+        '9:16',
+        '3:4',
+        '4:3',
+        '2:3',
+        '3:2',
+        '4:5',
+        '5:4',
+        '21:9',
+        '1:4',
+        '4:1',
+        '1:8',
+        '8:1',
+      ], // All
+      supportedResolutions: ['1K', '2K', '4K'],
+      supportedDurations: [],
+      supportsGoogleSearch: true,
+      supportsVideoReference: true,
+    },
+  },
+  {
+    value: NANO_BANANA_3_MODEL_ID,
+    viewValue: 'Nano Banana 3',
+    type: 'IMAGE',
+    imageSrc: 'assets/images/banana-peel.png',
+    isImage: true,
+    capabilities: {
+      supportedModes: ['Text to Image', 'Ingredients to Image'],
+      maxReferenceImages: 14,
+      supportedAspectRatios: [
+        'auto',
+        '1:1',
+        '16:9',
+        '9:16',
+        '3:4',
+        '4:3',
+        '2:3',
+        '3:2',
+        '4:5',
+        '5:4',
+        '21:9',
+        '1:4',
+        '4:1',
+        '1:8',
+        '8:1',
+      ],
+      defaultResolution: '2K',
+      supportedResolutions: ['1K', '2K', '4K', '8K'],
+      supportedDurations: [],
+      supportsGoogleSearch: true,
+      supportsImageSearch: true,
+      // Hidden in the UI until browse grounding is generally available in production.
+      supportsUrlContext: false,
+      supportsVideoReference: true,
+      supportsTransparency: true,
+      supportsThinkingLevel: true,
+      supportsUltraHighRef: true,
+    },
+  },
+  {
+    value: 'gemini-3.1-flash-image',
+    viewValue: 'Nano Banana 2',
     type: 'IMAGE',
     imageSrc: 'assets/images/banana-peel.png',
     isImage: true,
@@ -605,7 +690,7 @@ export function isGeminiOmniModel(modelValue?: string | null): boolean {
 export function getSupportedModelDurations(
   model: GenerationModelConfig | undefined,
   mode: string,
-  resolution: '1K' | '2K' | '4K' = '1K',
+  resolution: ResolutionTier = '1K',
   hasEndFrame = false,
   hasReferenceVideo?: boolean,
 ): number[] {
@@ -634,6 +719,27 @@ export function getSupportedModelDurations(
   }
 
   return [...baseDurations];
+}
+
+export function isNanoBanana3Model(model?: string | null): boolean {
+  if (!model) {
+    return false;
+  }
+  const normalized = model.trim().toLowerCase();
+  return (
+    NANO_BANANA_3_ALIASES.has(normalized) || normalized === 'nano banana 3'
+  );
+}
+
+export function normalizeImageModelId(model?: string | null): string {
+  const trimmed = (model ?? '').trim();
+  if (!trimmed) {
+    return '';
+  }
+  if (isNanoBanana3Model(trimmed)) {
+    return NANO_BANANA_3_MODEL_ID;
+  }
+  return trimmed;
 }
 
 export const RETIRED_TEXT_MODEL_MAP: Record<string, string> = {

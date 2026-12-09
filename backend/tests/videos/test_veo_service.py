@@ -356,7 +356,7 @@ class TestBackgroundWorkers:
 
     @pytest.mark.anyio
     @patch("src.database.WorkerDatabase")
-    @patch("src.videos.veo_service.GenAIModelSetup.init_regional")
+    @patch("src.videos.veo_service.GenAIModelSetup.get_regional_client")
     @patch("src.videos.veo_service.generate_thumbnail")
     @patch(
         "src.common.storage_service.GcsService",
@@ -436,7 +436,7 @@ class TestBackgroundWorkers:
             # Let's test calling it synchronously in a def test instead of async!
 
     @patch("src.database.WorkerDatabase")
-    @patch("src.videos.veo_service.GenAIModelSetup.init_regional")
+    @patch("src.videos.veo_service.GenAIModelSetup.get_regional_client")
     @patch("src.videos.veo_service.generate_thumbnail")
     def test_process_video_in_background_sync(
         self,
@@ -534,7 +534,7 @@ class TestBackgroundWorkers:
             mock_media_repo.update.assert_called_once()
 
     @patch("src.database.WorkerDatabase")
-    @patch("src.videos.veo_service.GenAIModelSetup.init_regional")
+    @patch("src.videos.veo_service.GenAIModelSetup.get_regional_client")
     @patch("src.videos.veo_service.generate_thumbnail")
     def test_process_video_in_background_duration_and_resolution_4k(
         self,
@@ -722,7 +722,7 @@ class TestBackgroundWorkers:
             mock_media_repo.update.assert_called_once()
 
     @patch("src.database.WorkerDatabase")
-    @patch("src.videos.veo_service.GenAIModelSetup.init_regional")
+    @patch("src.videos.veo_service.GenAIModelSetup.get_regional_client")
     @patch("src.videos.veo_service.generate_thumbnail")
     def test_process_video_in_background_with_references(
         self,
@@ -820,7 +820,7 @@ class TestBackgroundWorkers:
             mock_client.models.generate_videos.assert_called_once()
 
     @patch("src.database.WorkerDatabase")
-    @patch("src.videos.veo_service.GenAIModelSetup.init_regional")
+    @patch("src.videos.veo_service.GenAIModelSetup.get_regional_client")
     @patch("src.videos.veo_service.generate_thumbnail")
     def test_process_video_in_background_keeps_same_asset_as_asset_and_style(
         self,
@@ -924,7 +924,7 @@ class TestBackgroundWorkers:
             ]
 
     @patch("src.database.WorkerDatabase")
-    @patch("src.videos.veo_service.GenAIModelSetup.init_regional")  # VEO_REGIONAL_CLIENT_V1: the worker calls init_regional()
+    @patch("src.videos.veo_service.GenAIModelSetup.get_regional_client")
     @patch("src.videos.veo_service.generate_thumbnail")
     def test_process_video_in_background_with_start_end_source_video_assets(
         self,
@@ -1041,7 +1041,7 @@ class TestBackgroundWorkers:
             assert config.last_frame.gcs_uri == "gs://b/end.png"
 
     @patch("src.database.WorkerDatabase")
-    @patch("src.videos.veo_service.GenAIModelSetup.init_regional")
+    @patch("src.videos.veo_service.GenAIModelSetup.get_regional_client")
     @patch("src.videos.veo_service.generate_thumbnail")
     def test_process_video_in_background_with_start_end_source_video_media_items(
         self,
@@ -1178,7 +1178,7 @@ class TestBackgroundWorkers:
             assert config.last_frame.gcs_uri == "gs://b/end_media.png"
 
     @patch("src.database.WorkerDatabase")
-    @patch("src.videos.veo_service.GenAIModelSetup.init_regional")
+    @patch("src.videos.veo_service.GenAIModelSetup.get_regional_client")
     def test_process_video_in_background_error(
         self,
         mock_genai_init,
@@ -1225,7 +1225,7 @@ class TestBackgroundWorkers:
             mock_media_repo.update.assert_called_once()
 
     @patch("src.database.WorkerDatabase")
-    @patch("src.videos.veo_service.GenAIModelSetup.init_regional")
+    @patch("src.videos.veo_service.GenAIModelSetup.get_regional_client")
     @patch("src.videos.veo_service.generate_thumbnail")
     def test_process_video_in_background_with_source_media_items(
         self,
@@ -1317,7 +1317,7 @@ class TestBackgroundWorkers:
             mock_media_repo.update.assert_called_once()
 
     @patch("src.database.WorkerDatabase")
-    @patch("src.videos.veo_service.GenAIModelSetup.init_regional")
+    @patch("src.videos.veo_service.GenAIModelSetup.get_regional_client")
     @patch("src.videos.veo_service.generate_thumbnail")
     def test_process_video_in_background_with_source_media_items_extensions(
         self,
@@ -1404,7 +1404,7 @@ class TestBackgroundWorkers:
             mock_media_repo.update.assert_called_once()
 
     @patch("src.database.WorkerDatabase")
-    @patch("src.videos.veo_service.GenAIModelSetup.init_regional")
+    @patch("src.videos.veo_service.GenAIModelSetup.get_regional_client")
     @patch("src.videos.veo_service.generate_thumbnail")
     def test_process_video_in_background_with_source_media_items_references(
         self,
@@ -2647,7 +2647,7 @@ class TestBackgroundWorkers:
 
     @patch("src.database.WorkerDatabase")
     @patch("src.multimodal.gemini_service.GeminiModelSetup.init")
-    @patch("src.videos.veo_service.GenAIModelSetup.init_regional")  # VEO_REGIONAL_CLIENT_V1
+    @patch("src.videos.veo_service.GenAIModelSetup.get_regional_client")
     @patch("src.videos.veo_service.generate_thumbnail")
     def test_process_video_in_background_applies_brand_guidelines_without_enhance_prompt(
         self,
@@ -2949,7 +2949,12 @@ class TestBackgroundWorkers:
             patch("src.multimodal.gemini_service.GeminiModelSetup.init"),
             patch.multiple(
                 "src.videos.veo_service",
-                GenAIModelSetup=MagicMock(init=MagicMock(return_value=client), init_regional=MagicMock(return_value=client)),  # VEO_REGIONAL_CLIENT_V1
+                GenAIModelSetup=MagicMock(
+                    get_regional_client=MagicMock(return_value=client),
+                    resolve_regional_location=MagicMock(
+                        return_value="us-central1"
+                    ),
+                ),
                 MediaRepository=MagicMock(return_value=media_repo),
                 SourceAssetRepository=MagicMock(),
                 GcsService=MagicMock(return_value=gcs),
