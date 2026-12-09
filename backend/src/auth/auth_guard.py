@@ -340,8 +340,27 @@ async def get_current_user(
         # AUTH_MERGE_SYNC_V1: upstream email allow-list + our email-domain
         # fallback (Firebase tokens lack 'hd').
         effective_hd = token_info_hd
+        # EMAIL_VERIFIED_FALLBACK_V1: the email-domain fallback should only trust
+        # verified addresses. Log-only unless AUTH_REQUIRE_EMAIL_VERIFIED=true.
+        _raw_verified = decoded_token.get("email_verified")
+        _email_verified = (
+            _raw_verified.strip().lower() == "true"
+            if isinstance(_raw_verified, str)
+            else _raw_verified is True
+        )
+        _require_verified = (
+            os.getenv("AUTH_REQUIRE_EMAIL_VERIFIED", "false").strip().lower() == "true"
+        )
         if not effective_hd and email:
-            effective_hd = email.split("@")[-1].lower()
+            if not _email_verified:
+                logger.warning(
+                    "EMAIL_UNVERIFIED_FALLBACK email=%s email_verified=%r enforce=%s",
+                    email,
+                    _raw_verified,
+                    _require_verified,
+                )
+            if _email_verified or not _require_verified:
+                effective_hd = email.split("@")[-1].lower()
 
         # Check if user is allowed by email or organization (case-insensitive)
         is_allowed = False

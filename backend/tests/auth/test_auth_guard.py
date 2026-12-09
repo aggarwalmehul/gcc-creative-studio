@@ -242,6 +242,46 @@ class TestGetCurrentUser:
 
         assert user is not None
 
+
+    @pytest.mark.anyio
+    @patch("src.auth.auth_guard.auth.verify_id_token")
+    async def test_unverified_fallback_logged_not_blocked_by_default(
+        self, mock_verify, mock_user_service, mock_request, monkeypatch, caplog
+    ):
+        # EMAIL_VERIFIED_FALLBACK_V1
+        config_service.ALLOWED_ORGS_STR = "example.com"
+        monkeypatch.setenv("AUTH_REQUIRE_EMAIL_VERIFIED", "false")
+        mock_verify.return_value = {"email": "test@example.com", "name": "Test User", "email_verified": False}
+        user = await get_current_user(request=mock_request, token="valid_token", user_service=mock_user_service)
+        assert user is not None
+        assert "EMAIL_UNVERIFIED_FALLBACK" in caplog.text
+
+    @pytest.mark.anyio
+    @patch("src.auth.auth_guard.auth.verify_id_token")
+    async def test_unverified_fallback_rejected_when_enforced(
+        self, mock_verify, mock_user_service, mock_request, monkeypatch, caplog
+    ):
+        # EMAIL_VERIFIED_FALLBACK_V1
+        config_service.ALLOWED_ORGS_STR = "example.com"
+        monkeypatch.setenv("AUTH_REQUIRE_EMAIL_VERIFIED", "true")
+        mock_verify.return_value = {"email": "test@example.com", "name": "Test User", "email_verified": False}
+        with pytest.raises(HTTPException) as exc_info:
+            await get_current_user(request=mock_request, token="valid_token", user_service=mock_user_service)
+        assert exc_info.value.status_code == 401
+
+    @pytest.mark.anyio
+    @patch("src.auth.auth_guard.auth.verify_id_token")
+    async def test_verified_fallback_allowed_when_enforced(
+        self, mock_verify, mock_user_service, mock_request, monkeypatch, caplog
+    ):
+        # EMAIL_VERIFIED_FALLBACK_V1
+        config_service.ALLOWED_ORGS_STR = "example.com"
+        monkeypatch.setenv("AUTH_REQUIRE_EMAIL_VERIFIED", "true")
+        mock_verify.return_value = {"email": "test@example.com", "name": "Test User", "email_verified": True}
+        user = await get_current_user(request=mock_request, token="valid_token", user_service=mock_user_service)
+        assert user is not None
+        assert "EMAIL_UNVERIFIED_FALLBACK" not in caplog.text
+
     @pytest.mark.anyio
     @patch("src.auth.auth_guard.auth.verify_id_token")
     async def test_allowed_orgs_rejects_token_without_hd_claim(
