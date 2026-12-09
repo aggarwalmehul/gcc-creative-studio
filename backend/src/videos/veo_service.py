@@ -200,6 +200,33 @@ def _format_omni_prompt(
 
 # --- STANDALONE WORKER FUNCTION ---
 # This function will run in the background thread. It is defined outside the class.
+# VEO_EXTENSION_BILLING_V1: a Veo extension adds ~7s of new video regardless of the
+# requested duration (measured 7.04s / 7.03s on jobs 4060/4061, which logged 8s).
+VEO_EXTENSION_BILLED_SECONDS = 7.0
+
+
+def _is_veo_extension(request_dto) -> bool:
+    """True for non-Omni requests that carry a video_extension_source input."""
+    model = getattr(request_dto, "generation_model", None)
+    if model is None or getattr(model, "is_gemini_omni_model", False):
+        return False
+    if getattr(request_dto, "source_video_asset_id", None):
+        return True
+    try:
+        data = request_dto.model_dump()
+    except Exception:  # pylint: disable=broad-except
+        return False
+    target = AssetRoleEnum.VIDEO_EXTENSION_SOURCE.value
+    for value in data.values():
+        if isinstance(value, list):
+            for item in value:
+                if isinstance(item, dict):
+                    role = item.get("role")
+                    if getattr(role, "value", role) == target:
+                        return True
+    return False
+
+
 def _process_video_in_background(
     media_item_id: int,
     request_dto: CreateVeoDto,
@@ -1609,6 +1636,8 @@ def _process_video_in_background(
                         try:
                             if config_service.BILLING_UNITS_ENABLED:
                                 _dur = getattr(request_dto, "duration_seconds", None) or 0
+                                if _dur and _is_veo_extension(request_dto):  # VEO_EXTENSION_BILLING_V1
+                                    _dur = min(float(_dur), VEO_EXTENSION_BILLED_SECONDS)
                                 _count = len(final_gcs_uris)
                                 if _dur and _count:
                                     log_billing_units(
