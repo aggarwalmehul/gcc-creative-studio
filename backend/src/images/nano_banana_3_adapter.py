@@ -14,6 +14,7 @@
 """Isolated Vertex v1beta1 httpx REST adapter for Gemini Nano Banana 3."""
 
 from __future__ import annotations
+import os
 
 import asyncio
 import base64
@@ -47,6 +48,22 @@ ThinkingLevel = Literal["MINIMAL", "LOW", "MEDIUM", "HIGH"]
 OutputMimeType = Literal["image/png", "image/jpeg"]
 
 _STANDARD_THINKING_LEVELS = frozenset({"MINIMAL", "LOW", "MEDIUM", "HIGH"})
+
+
+# NB3_THINKING_GATE_V1: Vertex returns 400 "Thinking level is not supported for this
+# model" for gemini-nano-banana-3 in this project (job 4138, 10 Dec 2026). Only send
+# thinkingConfig when NB3_THINKING_LEVEL_ENABLED=true; otherwise log and skip.
+def _nb3_thinking_enabled() -> bool:
+    return os.getenv("NB3_THINKING_LEVEL_ENABLED", "false").strip().lower() == "true"
+
+
+def _maybe_add_thinking_config(gen_cfg: dict, thinking_level) -> None:
+    if thinking_level is None:
+        return
+    if _nb3_thinking_enabled():
+        gen_cfg["thinkingConfig"] = {"thinkingLevel": thinking_level}
+    else:
+        logging.getLogger(__name__).info("NB3_THINKING_SKIPPED thinking_level=%s", thinking_level)
 _RETRYABLE_STATUS_CODES = frozenset({429, 503})
 _LOCATION_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _BEARER_TOKEN_RE = re.compile(
@@ -273,8 +290,7 @@ def build_generate_payload(
         "responseModalities": ["TEXT", "IMAGE"],
         "imageConfig": img_cfg,
     }
-    if thinking_level is not None:
-        gen_cfg["thinkingConfig"] = {"thinkingLevel": thinking_level}
+    _maybe_add_thinking_config(gen_cfg, thinking_level)  # NB3_THINKING_GATE_V1
 
     payload: dict[str, Any] = {
         "contents": [{"role": "user", "parts": parts}],
