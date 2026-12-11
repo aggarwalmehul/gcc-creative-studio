@@ -23,8 +23,6 @@ from typing import Any, List
 
 from fastapi import Depends, HTTPException, Request
 
-import vertexai
-from vertexai import agent_engines
 
 from src.config.config_service import config_service
 from src.users.user_model import UserModel
@@ -67,12 +65,18 @@ from src.database import async_session_local
 
 logger = install_secret_redaction(logging.getLogger(__name__))
 
-# Initialize Vertex AI SDK
-vertexai.init(
-    project=config_service.PROJECT_ID,
-    location=config_service.AGENT_LOCATION,
-    api_transport="grpc",  # Options: "grpc" or "rest"
-)
+
+agent_engines: Any = None  # LAZY_VERTEX_V1: imported on first use; tests patch this name
+
+
+def _agent_engines() -> Any:
+    global agent_engines
+    if agent_engines is None:
+        from vertexai import agent_engines as _ae
+
+        agent_engines = _ae
+    return agent_engines
+
 
 AGENT_REASONING_ENGINES = {
     "ads_x": {
@@ -469,6 +473,7 @@ class AgentService:
                 "AgentService using local Izumi agent at %s",
                 config_service.IZUMI_AGENT_URL,
             )
+        import vertexai  # LAZY_VERTEX_V1
         self.client = vertexai.Client(
             project=config_service.PROJECT_ID,
             location=config_service.AGENT_LOCATION,
@@ -581,13 +586,14 @@ class AgentService:
     def _get_remote_agent(self, appName: str = APP_NAME) -> Any:
         if self.use_local_agent:
             return self.local_client.remote_agent(appName)
+        import vertexai  # LAZY_VERTEX_V1
         vertexai.init(
             project=config_service.PROJECT_ID,
             location=config_service.AGENT_LOCATION,
             api_transport="grpc",
         )
         agent_name = self._get_validated_agent_name(appName)
-        return agent_engines.get(agent_name)
+        return _agent_engines().get(agent_name)
 
     # --- Session backend helpers -------------------------------------------
     # Each helper hides whether sessions live in Vertex AI Agent Engine (the

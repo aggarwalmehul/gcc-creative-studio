@@ -486,7 +486,7 @@ class TestBackgroundWorkers:
 
     @patch("src.database.WorkerDatabase")
     @patch("src.audios.audio_service.MediaRepository")
-    @patch("src.audios.audio_service.aiplatform.gapic.PredictionServiceClient")
+    @patch("google.cloud.aiplatform.gapic.PredictionServiceClient")
     @patch("src.audios.audio_service.GcsService")
     def test_process_lyria_in_background_sync(
         self,
@@ -1192,7 +1192,7 @@ def _audio_worker_env(
         patch("src.audios.audio_service.GeminiService") as mock_gemini_cls,
         patch("src.audios.audio_service.GenAIModelSetup") as mock_genai_setup,
         patch(
-            "src.audios.audio_service.aiplatform.gapic.PredictionServiceClient"
+            "google.cloud.aiplatform.gapic.PredictionServiceClient"
         ) as mock_aiplatform,
         patch(
             "src.audios.audio_service.texttospeech.TextToSpeechClient"

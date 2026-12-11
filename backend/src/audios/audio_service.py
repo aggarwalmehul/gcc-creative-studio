@@ -27,9 +27,7 @@ import wave
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, NamedTuple
 
-import vertexai
 from fastapi import Depends
-from google.cloud import aiplatform
 from google.cloud import texttospeech_v1beta1 as texttospeech
 from google.cloud.logging import Client as LoggerClient
 from google.cloud.logging.handlers import CloudLoggingHandler
@@ -678,6 +676,8 @@ def _process_audio_in_background(
                         gcs_service = GcsService()
                         cfg = config_service
 
+                        import vertexai  # LAZY_VERTEX_V1
+
                         vertexai.init(
                             project=cfg.PROJECT_ID, location=cfg.REGIONAL_LOCATION
                         )
@@ -1177,6 +1177,7 @@ def _process_audio_in_background(
                         elif request_dto.model in AudioService.LYRIA_2_MODELS:
                             active_model = request_dto.model.value
                             active_location = "us-central1"
+                            from google.cloud import aiplatform  # LAZY_VERTEX_V1
                             ai_client = aiplatform.gapic.PredictionServiceClient(
                                 client_options={
                                     "api_endpoint": "us-central1-aiplatform.googleapis.com"

@@ -250,3 +250,11 @@ app.include_router(agent_router)
 app.include_router(storyboards_router)
 app.include_router(projects_router)
 app.include_router(folder_router)
+
+
+# HEALTHZ_V1: readiness endpoint for the Cloud Run HTTP startup probe.
+# A worker only answers after FastAPI lifespan startup completes, so this
+# returns 200 only once the app is actually ready to serve.
+@app.get("/healthz", include_in_schema=False)
+async def healthz() -> dict:
+    return {"status": "ok"}
