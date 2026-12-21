@@ -2241,7 +2241,7 @@ class TestReferenceAudioIteration:
                     "gs://foo/t1.wav",
                     "gs://foo/t2.wav",
                 ],
-                model_name=GenerationModelEnum.GEMINI_3_5_FLASH,
+                model_name=GenerationModelEnum.GEMINI_3_5_FLASH_LITE,  # METADATA_FLASH_LITE_V1
                 mime_type=None,
                 include_audio_profile=True,
             )
@@ -2309,7 +2309,7 @@ class TestReferenceAudioIteration:
                     "gs://foo/t1.wav",
                     "gs://foo/t2.wav",
                 ],
-                model_name=GenerationModelEnum.GEMINI_3_5_FLASH,
+                model_name=GenerationModelEnum.GEMINI_3_5_FLASH_LITE,  # METADATA_FLASH_LITE_V1
                 mime_type=None,
                 include_audio_profile=True,
             )

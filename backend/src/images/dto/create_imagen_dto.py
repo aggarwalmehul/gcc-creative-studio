@@ -55,7 +55,7 @@ class CreateImagenDto(BaseDto):
     )
 
     metadata_generation_model: GenerationModelEnum | str | None = Field(
-        default=GenerationModelEnum.GEMINI_3_5_FLASH,
+        default=GenerationModelEnum.GEMINI_3_5_FLASH_LITE,  # METADATA_FLASH_LITE_V1
         description="The Gemini model to use for synchronous metadata generation.",
     )
     titles: list[str] | None = Field(

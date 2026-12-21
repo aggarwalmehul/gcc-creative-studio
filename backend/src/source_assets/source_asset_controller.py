@@ -163,7 +163,7 @@ async def upload_source_asset(
         alias="imagePreservationFactor",
     ),
     metadata_generation_model: GenerationModelEnum | str | None = Form(
-        GenerationModelEnum.GEMINI_3_5_FLASH
+        GenerationModelEnum.GEMINI_3_5_FLASH_LITE  # METADATA_FLASH_LITE_V1
     ),
     title: str | None = Form(None),
     description: str | None = Form(None),
