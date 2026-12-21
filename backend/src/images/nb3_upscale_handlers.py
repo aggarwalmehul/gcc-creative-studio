@@ -397,6 +397,7 @@ async def start_clean_upscale_job(
         specs=specs,
         target_resolution=request_dto.target_resolution,
         workspace_id=ctx.output_workspace_id,
+        user_email=getattr(user, "email", None),  # NB3_BILLING_LOG_V1
     )
     return cud.CleanUpscaleResponseDto(
         batch_id=batch_id, items=[to_media_response(r) for r in created]
@@ -533,6 +534,7 @@ def _process_clean_upscale_in_background(
     specs: list[_UpscaleInputSpec],
     target_resolution: nv.UpscaleTier,
     workspace_id: int,
+    user_email: str | None = None,  # NB3_BILLING_LOG_V1
 ) -> None:
     """Executes single-batch NB3 upscale for 1-14 items."""
 
@@ -546,4 +548,6 @@ def _process_clean_upscale_in_background(
                 db_factory,
             )
 
+    from src.images.nano_banana_3_adapter import nb3_set_billing_user  # NB3_BILLING_LOG_V1
+    nb3_set_billing_user(user_email)
     run_worker_coro(_run)

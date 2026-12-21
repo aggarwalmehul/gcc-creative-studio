@@ -496,6 +496,43 @@ def parse_upscale_response(
     return [(img.data, img.mime_type) for img in parsed.images]
 
 
+# NB3_BILLING_LOG_V1: the v26.12.08 NB3 REST path never logged usage (0 BigQuery rows
+# 9-21 Dec for 170 completed images). After every successful generate/upscale, log
+# tokens from usageMetadata and the image count. Failures never break generation.
+NB3_BILLING_MODEL = "gemini-nano-banana-3"
+
+
+def nb3_set_billing_user(user: Any) -> None:
+    """Sets the token-logging user in NB3 worker threads (contextvars do not cross
+    threads). Accepts a user object or an email string."""
+    try:
+        from src.common.token_logger import current_user_email
+        email = user if isinstance(user, str) else getattr(user, "email", None)
+        current_user_email.set(email or "unknown")
+    except Exception:
+        logger.debug("NB3_BILLING: user context not set", exc_info=True)
+
+
+def _nb3_log_usage(raw: Any, image_count: int) -> None:
+    try:
+        from types import SimpleNamespace
+        from src.common.token_logger import log_billing_units, log_tokens
+        um = raw.get("usageMetadata") if isinstance(raw, dict) else None
+        if isinstance(um, dict):
+            usage = SimpleNamespace(
+                prompt_token_count=um.get("promptTokenCount") or 0,
+                candidates_token_count=um.get("candidatesTokenCount") or 0,
+                total_token_count=um.get("totalTokenCount") or 0,
+            )
+            log_tokens("creative-studio", NB3_BILLING_MODEL, SimpleNamespace(usage_metadata=usage))
+        else:
+            logger.warning("NB3_BILLING: no usageMetadata in response")
+        if image_count and os.getenv("BILLING_UNITS_ENABLED", "").strip().lower() == "true":
+            log_billing_units("creative-studio", NB3_BILLING_MODEL, "images", float(image_count))
+    except Exception:
+        logger.warning("NB3_BILLING: logging failed (non-fatal)", exc_info=True)
+
+
 class NanoBanana3Adapter:
     """Async Vertex v1beta1 REST client for Gemini Nano Banana 3."""
 
@@ -599,10 +636,10 @@ class NanoBanana3Adapter:
 
     async def generate_content(self, **kwargs: Any) -> Nb3GenerateResult:
         """Executes a standard or grounded NB3 generateContent request."""
-        raw = await self._post_generate_content(
-            build_generate_payload(**kwargs)
-        )
-        return parse_generate_response(raw)
+        raw = await self._post_generate_content(build_generate_payload(**kwargs))
+        result = parse_generate_response(raw)
+        _nb3_log_usage(raw, len(result.images))  # NB3_BILLING_LOG_V1
+        return result
 
     async def upscale_images(
         self,
@@ -614,6 +651,7 @@ class NanoBanana3Adapter:
         payload = build_upscale_payload(
             images, target_resolution, output_mime_type
         )
-        return parse_upscale_response(
-            await self._post_generate_content(payload), len(images)
-        )
+        raw = await self._post_generate_content(payload)
+        outs = parse_upscale_response(raw, len(images))
+        _nb3_log_usage(raw, len(outs))  # NB3_BILLING_LOG_V1
+        return outs

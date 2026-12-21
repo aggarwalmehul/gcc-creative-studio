@@ -521,6 +521,8 @@ def _process_nb3_generation_in_background(
                 db_factory=db_factory,
             )
 
+    from src.images.nano_banana_3_adapter import nb3_set_billing_user  # NB3_BILLING_LOG_V1
+    nb3_set_billing_user(current_user)
     run_worker_coro(_run)
 
 
