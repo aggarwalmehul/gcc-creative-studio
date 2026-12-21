@@ -1,13 +1,30 @@
 """Token usage logging to BigQuery, with per-user context via ContextVar."""
 import datetime, logging, contextvars
 log = logging.getLogger("token_logger")
-try:
-    from google.cloud import bigquery
-    _bq = bigquery.Client(project="ltm-craftstudio-poc")
-    log.info("TOKENLOG: bigquery client initialized")
-except Exception as e:
-    _bq = None
-    log.warning("TOKENLOG: bq init failed: %s", e)
+# LAZY_BQ_V1: creating the BigQuery client at import pulled in google.cloud.bigquery
+# and pandas (about 0.7 s per worker at startup). Create it on first use instead.
+# Semantics unchanged: a failed init leaves _bq None and is not retried.
+import threading
+_bq = None
+_bq_init_done = False
+_bq_lock = threading.Lock()
+
+
+def _get_bq():
+    global _bq, _bq_init_done
+    if _bq_init_done:
+        return _bq
+    with _bq_lock:
+        if not _bq_init_done:
+            try:
+                from google.cloud import bigquery
+                _bq = bigquery.Client(project="ltm-craftstudio-poc")
+                log.info("TOKENLOG: bigquery client initialized")
+            except Exception as e:
+                _bq = None
+                log.warning("TOKENLOG: bq init failed: %s", e)
+            _bq_init_done = True
+    return _bq
 
 _TABLE = "ltm-craftstudio-poc.token_usage.usage"
 # FEATURE_PORT_BILLING_UNITS_V1: raw billing quantities (seconds/images/chars);
@@ -63,7 +80,7 @@ def _normalize_usage_raw(resp):
 
 
 def log_tokens(platform: str, model: str, resp):
-    if _bq is None:
+    if _get_bq() is None:
         log.warning("TOKENLOG: skip — no bq client"); return
     usage = _normalize_usage(resp, model)
     if usage is None:
@@ -79,7 +96,7 @@ def log_tokens(platform: str, model: str, resp):
         "total": total,
     }
     try:
-        errors = _bq.insert_rows_json(_TABLE, [row])
+        errors = _get_bq().insert_rows_json(_TABLE, [row])
         if errors:
             log.warning("TOKENLOG: insert errors: %s", errors)   # ← now surfaced!
         else:
@@ -93,7 +110,7 @@ def log_tokens(platform: str, model: str, resp):
 # rather than per-token. Logs the RAW quantity + unit only; the report
 # service applies the per-unit rate. Never raises.
 def log_billing_units(platform: str, model: str, unit_type: str, quantity):
-    if _bq is None:
+    if _get_bq() is None:
         log.warning("BILLINGUNITS: skip — no bq client"); return
     try:
         q = float(quantity or 0)
@@ -110,7 +127,7 @@ def log_billing_units(platform: str, model: str, unit_type: str, quantity):
         "quantity": q,
     }
     try:
-        errors = _bq.insert_rows_json(_BILLING_TABLE, [row])
+        errors = _get_bq().insert_rows_json(_BILLING_TABLE, [row])
         if errors:
             log.warning("BILLINGUNITS: insert errors: %s", errors)
         else:

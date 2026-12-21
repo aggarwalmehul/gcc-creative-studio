@@ -255,6 +255,9 @@ app.include_router(folder_router)
 # HEALTHZ_V1: readiness endpoint for the Cloud Run HTTP startup probe.
 # A worker only answers after FastAPI lifespan startup completes, so this
 # returns 200 only once the app is actually ready to serve.
+# HEALTH_V1: /health is reachable from outside Cloud Run (Google reserves some
+# paths ending in "z"); /healthz stays so older revisions and probes keep working.
+@app.get("/health", include_in_schema=False)
 @app.get("/healthz", include_in_schema=False)
 async def healthz() -> dict:
     return {"status": "ok"}
